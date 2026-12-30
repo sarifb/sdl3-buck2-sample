@@ -5,3 +5,4 @@ buck-out/
 .buckconfig.local
 result
 .coldeer/
+result-web

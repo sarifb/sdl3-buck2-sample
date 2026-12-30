@@ -10,5 +10,6 @@ env["PATH"] = ":".join(p for p in os.environ["PATH"].split(":") if p.startswith(
 pins = dict((name, [url, sha, sha1, int(size)]) for name, url, sha, sha1, size in
             (line.split() for line in Path("third_party/deps.txt").read_text().splitlines()))
 Path(".buckconfig.local").write_text("[sdl]\n  env = " + json.dumps(env) +
+    "\n  emscripten = " + os.environ["SDL_EMSCRIPTEN"] + "\n  web_path = " + os.environ["SDL_WEB_PATH"] +
     "\n  nix_paths = " + os.environ["SDL_NIX_PATHS"] +
     "\n  pins = " + json.dumps(pins) + "\n  cache = " + os.getenv("SDL_CACHE", "") + "\n")

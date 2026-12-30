@@ -1,5 +1,6 @@
-load(":rules.bzl", "sdl_library", "source")
+load(":rules.bzl", "download", "sdl_library", "source")
 
+download("freetype")
 sdl_library("sdl3", "SDL")
 sdl_library("sdl3_image", "SDL_image", ["-DSDL_IMAGE_USE_COMMON_BACKEND", "-DLOAD_SVG", "-DLOAD_PNG"])
 sdl_library("sdl3_mixer", "SDL_mixer", ["-DDECODER_OGGVORBIS_STB", "-DDECODER_WAV"])

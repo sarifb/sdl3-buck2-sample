@@ -12,7 +12,7 @@
             then coldeer.lib.mkBuck2Cell { pkgs = p; }
             else import ./nix/legacy-coldeer.nix { inherit p coldeer; };
           pins = builtins.filter (s: s != "") (p.lib.splitString "\n" (builtins.readFile ./third_party/deps.txt));
-          archives = p.linkFarm "sdl-archives" (map (line:
+          archives = web: p.linkFarm "sdl-archives" (map (line:
             let fields = p.lib.splitString " " line;
                 name = builtins.head fields + ".tar.gz";
             in {
@@ -22,16 +22,18 @@
                 url = builtins.elemAt fields 1;
                 sha256 = builtins.elemAt fields 2;
               };
-            }) (builtins.filter (p.lib.hasPrefix "SDL") pins));
+            }) (builtins.filter (line: p.lib.hasPrefix "SDL" line || (web && p.lib.hasPrefix "freetype " line)) pins));
           tools = with p; [ buck2 cmake ninja python3 pkg-config gnutar gzip llvmPackages.clang llvmPackages.bintools coreutils ] ++ p.lib.optionals linux [ p.wayland-scanner ];
           libs = with p; [ freetype harfbuzz plutosvg plutovg ] ++ lib.optionals linux [
             libx11 libxext libxrandr libxcursor libxi libxscrnsaver libxfixes
             libGL alsa-lib libpulseaudio libxkbcommon wayland wayland-protocols
           ];
-          env = ''
+          env = web: ''
             mkdir -p .coldeer/cell .coldeer/generated
             ${p.rsync}/bin/rsync -rc --delete ${cell.source}/ .coldeer/cell/
             cp -f ${cell.toolchain}/defs.bzl .coldeer/generated/
+            export SDL_EMSCRIPTEN=${if web then p.emscripten else ""}
+            export SDL_WEB_PATH=${p.lib.makeBinPath (with p; [ python3 cmake ninja coreutils nodejs bash gnugrep gnused ])}
             export SDL_NIX_PATHS='${builtins.toJSON (map (lib: "${p.lib.getLib lib}") libs)}'
             export CC=${p.llvmPackages.clang}/bin/clang CXX=${p.llvmPackages.clang}/bin/clang++
             export AR=${p.llvmPackages.bintools}/bin/ar
@@ -39,18 +41,18 @@
             python3 third_party/environment.py
           '';
         in {
-          shell = p.mkShell { packages = tools ++ libs; shellHook = env; };
-          package = p.stdenv.mkDerivation {
-            name = "sdl-min";
+          shell = p.mkShell { packages = tools ++ libs; shellHook = env true; };
+          package = web: p.stdenv.mkDerivation {
+            name = if web then "sdl-min-web" else "sdl-min";
             src = self;
             nativeBuildInputs = tools;
             buildInputs = libs;
             dontConfigure = true;
             buildPhase = ''
-              export HOME="$TMPDIR" SDL_CACHE=${archives}
+              export HOME="$TMPDIR" SDL_CACHE=${archives web}
               export SSL_CERT_FILE=${p.cacert}/etc/ssl/certs/ca-bundle.crt
-              ${env}
-              buck2 build //:sdl-min-pkg --out app
+              ${env web}
+              buck2 build //:${if web then "sdl-min-web" else "sdl-min-pkg"} --out app
               buck2 kill
             '';
             installPhase = ''
@@ -62,7 +64,8 @@
     in {
       devShells = each (system: { default = (setup system).shell; });
       packages = each (system: {
-        coldeer = (setup system).package;
+        coldeer = (setup system).package false;
+        web = (setup system).package true;
         default = self.packages.${system}.coldeer;
       });
     };

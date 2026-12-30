@@ -37,6 +37,34 @@ generated headers and framework flags. The add-ons use a reduced feature
 set for this sample, including SVG, PNG, Ogg Vorbis and TrueType.
 The executable needs the three assets alongside it.
 
+### WebAssembly
+
+From the repository root, build a static site and serve it over HTTP.
+
+```sh
+nix build .#web --out-link result-web
+nix develop -c python3 -m http.server 8000 --bind 127.0.0.1 --directory result-web
+```
+
+Open [localhost:8000](http://127.0.0.1:8000/) and click **Start sample**
+to enable browser audio. Stop the server with Ctrl+C.
+
+For incremental builds, use the Buck2 target inside `nix develop`.
+
+```sh
+buck2 build //:sdl-min-web --out build/site
+python3 -m http.server 8000 --bind 127.0.0.1 --directory build/site
+```
+
+Keep `index.html`, `sample.js`, `sample.wasm` and `sample.data` together.
+The data file contains the font, SVG and Ogg audio. A static host must
+serve WebAssembly with the `application/wasm` MIME type.
+
+The flake supplies Emscripten. Buck2 compiles the pinned SDL libraries
+and FreeType for wasm32 using CMake configuration probes. The browser
+build uses FreeType alone for the sample text and omits the native
+HarfBuzz and PlutoSVG extensions. SDL_image handles the tiger SVG.
+
 ### CMake
 
 CMake downloads verified sources under the build directory. No Nix or

@@ -30,3 +30,16 @@ jobs:
             cat startup.log
             grep -q 'Application started successfully' startup.log
           done
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - run: nix build .#web -L
+      - name: Validate the WebAssembly site
+        run: |
+          for file in index.html sample.js sample.data sample.wasm; do
+            test -s "result/$file"
+          done
+          node -e 'new WebAssembly.Module(require("fs").readFileSync("result/sample.wasm"))'

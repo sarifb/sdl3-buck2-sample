@@ -1,3 +1,4 @@
+load("//third_party:web.bzl", "web")
 load("@coldeer//rules:defs.bzl", "coldeer_package")
 load("@prelude//:rules.bzl", "cxx_binary")
 load("//third_party:rules.bzl", "sample")
@@ -26,3 +27,12 @@ coldeer_package(
 )
 
 sample(name = "sdl-min", package = ":sdl-min-pkg")
+
+web(
+    name = "sdl-min-web",
+    main = "src/main.cpp",
+    assets = ["src/gs_tiger.svg", "src/the_entertainer.ogg", "src/Inter-VariableFont.ttf"],
+    shell = "web/index.html",
+    driver = "web/build.py",
+    sources = ["//third_party:" + dep + "_src" for dep in ["SDL", "SDL_image", "SDL_mixer", "SDL_ttf", "freetype"]],
+)

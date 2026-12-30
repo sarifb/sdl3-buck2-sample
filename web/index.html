@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SDL3 · WebAssembly sample</title>
+<style>
+  :root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #101317; color: #eef4fa }
+  body { min-height: 100svh; margin: 0; display: grid; place-items: center }
+  main { width: min(400px, 90vw); padding: 2rem 0 }
+  h1 { font-size: 1.35rem; letter-spacing: -.03em }
+  section { position: relative; background: #1c232b; border-radius: 12px; overflow: hidden }
+  canvas { display: block; width: 100%; aspect-ratio: 1 }
+  button { position: absolute; inset: 0; margin: auto; width: fit-content; height: fit-content;
+           padding: .8rem 1.3rem; background: #afe6cc; color: #11261f; border: 0; border-radius: 2rem;
+           font: inherit; font-weight: 650; cursor: pointer }
+  button:disabled { opacity: .7; cursor: wait }
+  p { color: #b7c5d3; font-size: .9rem }
+</style>
+<main>
+  <h1>SDL3 · WebAssembly</h1>
+  <section>
+    <canvas id="canvas" width="400" height="400" tabindex="0" aria-label="Animated SDL tiger sample"></canvas>
+    <button disabled>Loading…</button>
+  </section>
+  <p role="status">Downloading the sample and its assets…</p>
+</main>
+<script>
+  const start = document.querySelector("button");
+  const message = document.querySelector("p");
+  function failed() {
+    start.hidden = true;
+    message.textContent = "Could not start SDL. Check the browser console and reload.";
+  }
+  var Module = {
+    canvas: document.querySelector("canvas"),
+    noInitialRun: true,
+    onAbort: failed,
+    onRuntimeInitialized() {
+      start.textContent = "Start sample";
+      start.disabled = false;
+      message.textContent = "The sample plays audio.";
+      start.onclick = () => {
+        start.hidden = true;
+        message.textContent = "Built with Buck2 and Emscripten";
+        Module.canvas.focus();
+        try { Module.callMain([]); } catch (error) { failed(); throw error; }
+      };
+    }
+  };
+</script>
+<script src="sample.js" onerror="failed()"></script>
+</html>

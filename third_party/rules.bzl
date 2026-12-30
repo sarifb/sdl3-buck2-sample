@@ -58,9 +58,12 @@ def _sample(ctx):
 
 sample = rule(impl = _sample, attrs = {"package": attrs.dep()})
 
-def sdl_library(name, project, flags = []):
+def download(project):
     url, sha, sha1, size = json.decode(read_config("sdl", "pins"))[project]
-    archive(name = project + "_src", url = url, sha = sha, sha1 = sha1, size = size, project = project)
+    archive(name = project + "_src", url = url, sha = sha, sha1 = sha1, size = size, project = project, visibility = ["PUBLIC"])
+
+def sdl_library(name, project, flags = []):
+    download(project)
     target = name + "_archive"
     library(
         name = target,
