@@ -3,7 +3,7 @@
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
   outputs = { self, nixpkgs, coldeer }:
     let
-      each = nixpkgs.lib.genAttrs [ "aarch64-darwin" "x86_64-linux" ];
+      each = nixpkgs.lib.genAttrs [ "aarch64-darwin" "x86_64-linux" "aarch64-linux" ];
       setup = system:
         let
           p = nixpkgs.legacyPackages.${system};
@@ -25,8 +25,8 @@
             }) (builtins.filter (line: p.lib.hasPrefix "SDL" line || (web && p.lib.hasPrefix "freetype " line)) pins));
           tools = with p; [ buck2 cmake ninja python3 pkg-config gnutar gzip llvmPackages.clang llvmPackages.bintools coreutils ] ++ p.lib.optionals linux [ p.wayland-scanner ];
           libs = with p; [ freetype harfbuzz plutosvg plutovg ] ++ lib.optionals linux [
-            libx11 libxext libxrandr libxcursor libxi libxscrnsaver libxfixes
-            libGL alsa-lib libpulseaudio libxkbcommon wayland wayland-protocols
+            libx11 libxcb libxext libxrandr libxrender libxcursor libxi libxscrnsaver libxfixes libxtst
+            libGL libglvnd alsa-lib libpulseaudio libxkbcommon wayland wayland-protocols
           ];
           env = web: ''
             mkdir -p .coldeer/cell .coldeer/generated
@@ -34,6 +34,7 @@
             cp -f ${cell.toolchain}/defs.bzl .coldeer/generated/
             export SDL_EMSCRIPTEN=${if web then p.emscripten else ""}
             export SDL_WEB_PATH=${p.lib.makeBinPath (with p; [ python3 cmake ninja coreutils nodejs bash gnugrep gnused ])}
+            export CMAKE_PREFIX_PATH=${p.lib.optionalString linux (p.lib.concatMapStringsSep ":" (lib: "${p.lib.getDev lib}:${p.lib.getLib lib}") libs)}
             export SDL_NIX_PATHS='${builtins.toJSON (map (lib: "${p.lib.getLib lib}") libs)}'
             export CC=${p.llvmPackages.clang}/bin/clang CXX=${p.llvmPackages.clang}/bin/clang++
             export AR=${p.llvmPackages.bintools}/bin/ar

@@ -71,13 +71,17 @@ def sdl_library(name, project, flags = []):
         core = None if project == "SDL" else ":SDL_src",
         flags = flags,
     )
+    # Keep Linux shared libraries discoverable outside the Nix development shell.
+    link_flags = ["@$(location :" + target + "[link])"]
+    if project == "SDL" and host_info().os.is_linux:
+        link_flags.extend(["-Wl,-rpath," + path + "/lib" for path in SDL_NIX_PATHS])
     prebuilt_cxx_library(
         name = name,
         static_lib = ":" + target,
         static_pic_lib = ":" + target,
         preferred_linkage = "static",
         exported_preprocessor_flags = ["-I$(location :" + project + "_src)/include"],
-        exported_linker_flags = ["@$(location :" + target + "[link])"],
+        exported_linker_flags = link_flags,
         visibility = ["PUBLIC"],
     )
 

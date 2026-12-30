@@ -8,7 +8,7 @@ See [src/main.cpp](src/main.cpp) for the code.
 
 ### Nix and Buck2
 
-From a normal clone on Apple Silicon macOS or x86_64 Linux, run these
+From a normal clone on macOS (Apple Silicon) or Linux (x86_64 or ARM64), run these
 commands at the project root with Nix flakes enabled.
 
 ```sh
