@@ -1,5 +1,10 @@
-_ENV = json.decode(read_config("sdl", "env"))
+load("@prelude//:rules.bzl", "prebuilt_cxx_library")
+load("@coldeer//rules:providers.bzl", "ColdeerNixCandidates")
+load("@nix_toolchain//:defs.bzl", "AR", "CC", "CXX")
+
+_ENV = dict(json.decode(read_config("sdl", "env")), CC = CC, CXX = CXX, AR = AR)
 _CACHE = read_config("sdl", "cache")
+SDL_NIX_PATHS = json.decode(read_config("sdl", "nix_paths"))
 
 def _archive(ctx):
     out = ctx.actions.declare_output("sources", dir = True)
@@ -16,7 +21,6 @@ archive = rule(impl = _archive, attrs = {
     "script": attrs.source(default = "//third_party:driver.py"),
 })
 
-Headers = provider(fields = ["root", "link"])
 
 def _library(ctx):
     env = _ENV
@@ -25,7 +29,7 @@ def _library(ctx):
     flags = ctx.attrs.flags
     cfg = ctx.actions.declare_output("config", dir = True)
     manifest = ctx.actions.declare_output("units.json")
-    link = ctx.actions.declare_output("link.json")
+    link = ctx.actions.declare_output("link.rsp")
     ctx.actions.run(cmd_args("python3", ctx.attrs.script, "configure", src, cfg.as_output(), manifest.as_output(), link.as_output()), env = env, category = "configure")
     lib = ctx.actions.declare_output("lib" + ctx.label.name + ".a")
 
@@ -41,7 +45,7 @@ def _library(ctx):
         ctx.actions.run(cmd_args(env["AR"], "rcs", outputs[lib].as_output(), objects), env = env, category = "archive")
 
     ctx.actions.dynamic_output(dynamic = [manifest], inputs = [], outputs = [lib.as_output()], f = compile_units)
-    return [DefaultInfo(default_output = lib), Headers(root = src, link = link)]
+    return [DefaultInfo(default_output = lib, sub_targets = {"link": [DefaultInfo(default_output = link)]}), ColdeerNixCandidates(paths = SDL_NIX_PATHS, path_files = [])]
 
 library = rule(impl = _library, attrs = {
     "src": attrs.source(), "core": attrs.option(attrs.source(), default = None), "flags": attrs.list(attrs.string()),
@@ -49,29 +53,28 @@ library = rule(impl = _library, attrs = {
 })
 
 def _sample(ctx):
-    env = _ENV
-    exe = ctx.actions.declare_output("bin/sdl-min")
-    cmd = cmd_args("python3", ctx.attrs.script, "link", exe.as_output(), ctx.attrs.main)
-    for dep in ctx.attrs.libs:
-        cmd.add(dep[Headers].root, dep[Headers].link, dep[DefaultInfo].default_outputs)
-    ctx.actions.run(cmd, env = env, category = "link")
-    files = {a.basename: a for a in ctx.attrs.assets}
-    files["sdl-min"] = exe
-    bundle = ctx.actions.copied_dir("app", files)
-    return [DefaultInfo(default_output = bundle), RunInfo(args = cmd_args(bundle, format = "{}/sdl-min"))]
+    tree = ctx.attrs.package[DefaultInfo].default_outputs[0]
+    return [DefaultInfo(default_output = tree), RunInfo(args = cmd_args(tree, format = "{}/bin/sdl-min"))]
 
-sample = rule(impl = _sample, attrs = {
-    "main": attrs.source(), "assets": attrs.list(attrs.source()), "libs": attrs.list(attrs.dep()),
-    "script": attrs.source(default = "//third_party:driver.py"),
-})
+sample = rule(impl = _sample, attrs = {"package": attrs.dep()})
+
 def sdl_library(name, project, flags = []):
     url, sha, sha1, size = json.decode(read_config("sdl", "pins"))[project]
     archive(name = project + "_src", url = url, sha = sha, sha1 = sha1, size = size, project = project)
+    target = name + "_archive"
     library(
-        name = name,
+        name = target,
         src = ":" + project + "_src",
         core = None if project == "SDL" else ":SDL_src",
         flags = flags,
+    )
+    prebuilt_cxx_library(
+        name = name,
+        static_lib = ":" + target,
+        static_pic_lib = ":" + target,
+        preferred_linkage = "static",
+        exported_preprocessor_flags = ["-I$(location :" + project + "_src)/include"],
+        exported_linker_flags = ["@$(location :" + target + "[link])"],
         visibility = ["PUBLIC"],
     )
 

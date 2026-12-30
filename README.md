@@ -77,3 +77,44 @@ paths in clean output directories.
 
 ## Reporting issues
 Is something not working? Create an Issue or send a Pull Request on this repository!
+
+### Coldeer packaging
+
+Build and run the Coldeer package directly with Nix from the repository root.
+
+```sh
+nix build .#coldeer
+./result/bin/sdl-min
+```
+
+Plain `nix build` selects the same package. Buck2 assembles the directory
+with `//:sdl-min-pkg` and Nix installs it in the store. This avoids calling
+the Nix daemon from inside the build sandbox.
+
+Inside `nix develop`, the application and its three assets share one
+package layout. The first command builds the directory locally. The
+second imports it into the local Nix store through Coldeer's Rust CLI.
+
+```sh
+buck2 build //:sdl-min-pkg --show-output
+path_file=$(buck2 build '//:sdl-min-pkg[store_path]' --show-simple-output)
+package=$(cat "$path_file")
+nix-store -q --references "$package"
+"$package/bin/sdl-min"
+```
+
+The flake pins Coldeer and materializes its Buck2 sources and generated
+toolchain definitions under the ignored `.coldeer/` directory. The C++
+binary uses Coldeer's toolchain. SDL's archive rules expose Nix library
+candidates so Coldeer can retain the runtime dependencies it finds.
+The import requires access to the local Nix daemon.
+
+To work on a sibling Coldeer checkout, enter this shell from the sample root:
+
+```sh
+nix develop --override-input coldeer "git+file://$(cd ../coldeer-repo && pwd)"
+```
+
+Re-enter the shell after editing Coldeer. The override uses its
+`lib.mkBuck2Cell` export when available. The pinned release uses
+`nix/legacy-coldeer.nix` until that export is published.

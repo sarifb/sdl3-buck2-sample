@@ -1,6 +1,41 @@
 {
   "nodes": {
+    "coldeer": {
+      "inputs": {
+        "nixpkgs": "nixpkgs"
+      },
+      "locked": {
+        "lastModified": 1793374879,
+        "narHash": "sha256-wfhyXxO6PLM0kCKNSnSyJwSP75hSkGorydTuSPEnSU0=",
+        "owner": "sarifb",
+        "repo": "coldeer",
+        "rev": "751cac7dcb626d436c09817eb9990399cfcd1c82",
+        "type": "github"
+      },
+      "original": {
+        "owner": "sarifb",
+        "repo": "coldeer",
+        "rev": "751cac7dcb626d436c09817eb9990399cfcd1c82",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
+      "locked": {
+        "lastModified": 1781607440,
+        "narHash": "sha256-rxO+uc/KFbSJp+pgyXRuAX6QlG9hJdnt0BXpEQRXY+U=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "3e41b24abd260e8f71dbe2f5737d24122f972158",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "3e41b24abd260e8f71dbe2f5737d24122f972158",
+        "type": "github"
+      }
+    },
+    "nixpkgs_2": {
       "locked": {
         "lastModified": 1798613536,
         "narHash": "sha256-rI7bDbY2rfK1YowuoHYtnbwXe7WD2nwa+HBCUgoArbw=",
@@ -18,7 +53,8 @@
     },
     "root": {
       "inputs": {
-        "nixpkgs": "nixpkgs"
+        "coldeer": "coldeer",
+        "nixpkgs": "nixpkgs_2"
       }
     }
   },

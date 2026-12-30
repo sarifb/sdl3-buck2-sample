@@ -70,19 +70,10 @@ target_link_libraries(probe PRIVATE SDL3::SDL3-static)
     if not commands:
         raise ValueError("No sources found")
     Path(units).write_text(json.dumps(commands))
-    Path(link).write_text(json.dumps(flags))
-
-
-def link(out, main, *deps):
-    args = [os.environ["CXX"], "-std=c++20", "-O2", main, "-o", out]
-    flags = []
-    for src, metadata, lib in zip(*[iter(deps)] * 3):
-        args.extend(["-I" + src + "/include", lib])
-        flags.extend(json.loads(Path(metadata).read_text()))
-    sp.check_call(args + flags)
+    Path(link).write_text(shlex.join(flags))
 
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         os.environ["HOME"] = tmp
-        {"extract": extract, "configure": configure, "link": link}[sys.argv[1]](*sys.argv[2:])
+        {"extract": extract, "configure": configure}[sys.argv[1]](*sys.argv[2:])

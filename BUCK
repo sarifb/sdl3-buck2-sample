@@ -1,8 +1,28 @@
+load("@coldeer//rules:defs.bzl", "coldeer_package")
+load("@prelude//:rules.bzl", "cxx_binary")
 load("//third_party:rules.bzl", "sample")
 
-sample(
-    name = "sdl-min",
-    main = "src/main.cpp",
-    assets = ["src/gs_tiger.svg", "src/the_entertainer.ogg", "src/Inter-VariableFont.ttf"],
-    libs = ["//third_party:sdl3_" + x for x in ["ttf", "image", "mixer"]] + ["//third_party:sdl3"],
+cxx_binary(
+    name = "sdl-min-bin",
+    executable_name = "sdl-min",
+    srcs = ["src/main.cpp"],
+    compiler_flags = ["-std=c++20", "-O2"],
+    deps = [
+        "//third_party:sdl3_ttf",
+        "//third_party:sdl3_image",
+        "//third_party:sdl3_mixer",
+        "//third_party:sdl3",
+    ],
 )
+
+coldeer_package(
+    name = "sdl-min-pkg",
+    binaries = [":sdl-min-bin"],
+    extra_files = {
+        "bin/gs_tiger.svg": "src/gs_tiger.svg",
+        "bin/the_entertainer.ogg": "src/the_entertainer.ogg",
+        "bin/Inter-VariableFont.ttf": "src/Inter-VariableFont.ttf",
+    },
+)
+
+sample(name = "sdl-min", package = ":sdl-min-pkg")

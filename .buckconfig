@@ -1,6 +1,35 @@
 [cells]
-  root = .
-[buildfile]
-  name = BUCK
+  # The pinned Coldeer toolchains still refer to their source cell as @root.
+  sample = .
+  root = .coldeer/cell
+  prelude = prelude
+  toolchains = .coldeer/cell/toolchains
+  nix_toolchain = .coldeer/generated
+  none = none
+
+[cell_aliases]
+  coldeer = root
+  config = prelude
+  ovr_config = prelude
+  fbcode = none
+  fbsource = none
+  fbcode_macros = none
+  buck = none
+
+[external_cells]
+  prelude = bundled
+
+[parser]
+  target_platform_detector_spec = target:sample//...->prelude//platforms:default \
+    target:root//...->prelude//platforms:default \
+    target:prelude//...->prelude//platforms:default \
+    target:toolchains//...->prelude//platforms:default
+
+[build]
+  execution_platforms = prelude//platforms:default
+
+[buck2]
+  file_watcher = fs_hash_crawler
+
 [project]
   ignore = .git, build, result

@@ -1,12 +1,16 @@
 {
+  inputs.coldeer.url = "github:sarifb/coldeer/751cac7dcb626d436c09817eb9990399cfcd1c82";
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
-  outputs = { self, nixpkgs }:
+  outputs = { self, nixpkgs, coldeer }:
     let
       each = nixpkgs.lib.genAttrs [ "aarch64-darwin" "x86_64-linux" ];
       setup = system:
         let
           p = nixpkgs.legacyPackages.${system};
           linux = p.stdenv.hostPlatform.isLinux;
+          cell = if coldeer ? lib.mkBuck2Cell
+            then coldeer.lib.mkBuck2Cell { pkgs = p; }
+            else import ./nix/legacy-coldeer.nix { inherit p coldeer; };
           pins = builtins.filter (s: s != "") (p.lib.splitString "\n" (builtins.readFile ./third_party/deps.txt));
           archives = p.linkFarm "sdl-archives" (map (line:
             let fields = p.lib.splitString " " line;
@@ -25,6 +29,10 @@
             libGL alsa-lib libpulseaudio libxkbcommon wayland wayland-protocols
           ];
           env = ''
+            mkdir -p .coldeer/cell .coldeer/generated
+            ${p.rsync}/bin/rsync -rc --delete ${cell.source}/ .coldeer/cell/
+            cp -f ${cell.toolchain}/defs.bzl .coldeer/generated/
+            export SDL_NIX_PATHS='${builtins.toJSON (map (lib: "${p.lib.getLib lib}") libs)}'
             export CC=${p.llvmPackages.clang}/bin/clang CXX=${p.llvmPackages.clang}/bin/clang++
             export AR=${p.llvmPackages.bintools}/bin/ar
             export PATH=${p.lib.makeBinPath tools}:$PATH
@@ -42,17 +50,20 @@
               export HOME="$TMPDIR" SDL_CACHE=${archives}
               export SSL_CERT_FILE=${p.cacert}/etc/ssl/certs/ca-bundle.crt
               ${env}
-              buck2 build //:sdl-min --out app
+              buck2 build //:sdl-min-pkg --out app
               buck2 kill
             '';
             installPhase = ''
-              mkdir -p "$out/bin"
-              cp -R app/. "$out/bin/"
+              mkdir -p "$out"
+              cp -R app/. "$out/"
             '';
           };
         };
     in {
       devShells = each (system: { default = (setup system).shell; });
-      packages = each (system: { default = (setup system).package; });
+      packages = each (system: {
+        coldeer = (setup system).package;
+        default = self.packages.${system}.coldeer;
+      });
     };
 }
