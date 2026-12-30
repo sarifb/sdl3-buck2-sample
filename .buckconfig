@@ -1,0 +1,6 @@
+[cells]
+  root = .
+[buildfile]
+  name = BUCK
+[project]
+  ignore = .git, build, result

@@ -1,0 +1,7 @@
+load(":rules.bzl", "sdl_library", "source")
+
+sdl_library("sdl3", "SDL")
+sdl_library("sdl3_image", "SDL_image", ["-DSDL_IMAGE_USE_COMMON_BACKEND", "-DLOAD_SVG", "-DLOAD_PNG"])
+sdl_library("sdl3_mixer", "SDL_mixer", ["-DDECODER_OGGVORBIS_STB", "-DDECODER_WAV"])
+sdl_library("sdl3_ttf", "SDL_ttf", ["-DTTF_USE_HARFBUZZ=1", "-DTTF_USE_PLUTOSVG=1"])
+source(src = "driver.py", name = "driver.py", visibility = ["PUBLIC"])

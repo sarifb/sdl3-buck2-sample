@@ -1,1 +1,79 @@
 # sdl3-buck2-sample
+
+## SDL3 App From Source Minimal Example
+This is a minimal example for building and using SDL3, SDL_Mixer, SDL_Image, and SDL_ttf_ from source 
+using C++ and CMake. It also demonstrates setting up things like macOS/iOS
+bundles.
+See [src/main.cpp](src/main.cpp) for the code. 
+
+### Nix and Buck2
+
+From a normal clone on Apple Silicon macOS or x86_64 Linux, run these
+commands at the project root with Nix flakes enabled.
+
+```sh
+nix build
+./result/bin/sdl-min
+```
+
+For incremental development, use the locked shell.
+
+```sh
+nix develop
+buck2 build //:sdl-min --show-output
+buck2 run //:sdl-min
+```
+
+The shell generates an ignored `.buckconfig.local` with tool paths and
+archive metadata. Re-enter it after changing pins or the flake. Buck2
+downloads the four SDL archives directly. The Nix package prefetches them
+as fixed-output derivations so compilation can run offline.
+
+Build libraries individually with `buck2 build //third_party:sdl3`,
+`//third_party:sdl3_image`, `//third_party:sdl3_mixer` or
+`//third_party:sdl3_ttf`. Buck2 compiles and archives each library.
+SDL core uses CMake configuration probes to select platform sources,
+generated headers and framework flags. The add-ons use a reduced feature
+set for this sample, including SVG, PNG, Ogg Vorbis and TrueType.
+The executable needs the three assets alongside it.
+
+### CMake
+
+CMake downloads verified sources under the build directory. No Nix or
+recursive checkout is required.
+
+```sh
+cmake -S . -B build
+cmake --build build --target sdl-min
+```
+
+You can also use an init script inside [`config/`](config/). Then open the IDE project inside `build/` 
+(If you had CMake generate one) and run!
+
+## Supported Platforms
+I have tested the following:
+| Platform | Architecture | Generator |
+| --- | --- | --- |
+| macOS | x86_64, arm64 | Xcode |
+| iOS | x86_64, arm64 | Xcode |
+| tvOS | x86_64, arm64 | Xcode |
+| visionOS* | arm64 | Xcode |
+| Windows | x86_64, arm64 | Visual Studio |
+| Linux | x86_64, arm64 | Ninja, Make |
+| Web* | wasm | Ninja, Make |
+| Android* | x86, x64, arm, arm64 | Ninja via Android Studio |
+
+*See further instructions in [`config/`](config/)
+
+Note: UWP support was [removed from SDL3](https://github.com/libsdl-org/SDL/pull/10731) during its development. For historical reasons, you can get a working UWP sample via this commit: [df270da](https://github.com/Ravbug/sdl3-sample/tree/df270daa8d6d48426e128e50c73357dfdf89afbf)
+
+## Updating SDL
+Edit `third_party/deps.txt`. Each row contains the project name, archive
+URL with full commit, SHA-256, SHA-1 and byte count. Buck2 uses the last
+two fields for download metadata. Verify the upstream revision and compute
+all fields from the same archive. Check the upstream CMake source lists,
+feature flags and nested dependency revisions when updating. Rebuild both
+paths in clean output directories.
+
+## Reporting issues
+Is something not working? Create an Issue or send a Pull Request on this repository!

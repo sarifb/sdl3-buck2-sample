@@ -1,0 +1,6 @@
+.DS_Store
+build/
+
+buck-out/
+.buckconfig.local
+result
