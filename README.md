@@ -1,12 +1,11 @@
 # sdl3-buck2-sample
 
-## SDL3 App From Source Minimal Example
-This is a minimal example for building and using SDL3, SDL_Mixer, SDL_Image, and SDL_ttf_ from source 
-using C++ and CMake. It also demonstrates setting up things like macOS/iOS
-bundles.
-See [src/main.cpp](src/main.cpp) for the code. 
+This C++20 sample builds SDL3, SDL_image, SDL_mixer and SDL_ttf from
+pinned source archives. Buck2 compiles the application and its dependencies,
+Nix supplies the toolchains and SDKs, and Coldeer packages the desktop app.
+See [the application](src/main.cpp) and [its Buck2 targets](BUCK).
 
-### Nix and Buck2
+## Quick start
 
 From a normal clone on macOS (Apple Silicon) or Linux (x86_64 or ARM64), run these
 commands at the project root with Nix flakes enabled.
@@ -23,6 +22,18 @@ nix develop
 buck2 build //:sdl-min --show-output
 buck2 run //:sdl-min
 ```
+
+## Supported targets
+
+| Target | Build host | Buck2 target |
+| --- | --- | --- |
+| macOS ARM64 | Apple Silicon macOS | `//:sdl-min` |
+| Linux x86_64 or ARM64 | Linux on the matching architecture | `//:sdl-min` |
+| WebAssembly | macOS or Linux | `//:sdl-min-web` |
+| Windows x86_64 | Linux x86_64 or ARM64 | `//:sdl-min-windows` |
+| Android ARM64 | Apple Silicon macOS or x86_64 Linux | `//:sdl-min-android` |
+| iOS ARM64 | Apple Silicon macOS with Xcode | `//:sdl-min-ios` |
+| iOS Simulator ARM64 | Apple Silicon macOS with Xcode | `//:sdl-min-ios-sim` |
 
 ### Running cross targets
 
@@ -101,16 +112,16 @@ Build libraries individually with `buck2 build //third_party:sdl3`,
 `//third_party:sdl3_ttf`. Buck2 compiles and archives each library.
 Native and cross builds share the archive rules in `third_party/BUCK`.
 Buck2 selects a platform and SDK, writes SDL's configuration header, and
-compiles the sources listed in `third_party/profiles.bzl`. The Buck2 path
-doesn't invoke CMake. To inspect or build one configured library, run
+compiles the sources listed in `third_party/profiles.bzl`. To inspect or build one
+configured library, run
 
 ```sh
 buck2 cquery 'deps(//:sdl-min-web)'
 buck2 build --target-platforms //third_party:web //third_party:sdl3_archive
 ```
 
-The `//third_party:sdk` toolchain reads Nix store locations from the generated
-cell. Each cross application selects its platform through a configured alias.
+The `//third_party:sdk` toolchain reads Nix store locations from the Nix
+configuration. Each cross application selects its platform through a configured alias.
 The default shell supports desktop and web builds together, plus Windows on
 Linux. With `--impure`, it also includes iOS when `SDL_XCODE_DEVELOPER_DIR`
 is set and Android when you opt in to the SDK license as described below.
@@ -225,36 +236,6 @@ and FreeType for wasm32. The browser
 build uses FreeType alone for the sample text and omits the native
 HarfBuzz and PlutoSVG extensions. SDL_image handles the tiger SVG.
 
-### CMake
-
-CMake downloads verified sources under the build directory. No Nix or
-recursive checkout is required.
-
-```sh
-cmake -S . -B build
-cmake --build build --target sdl-min
-```
-
-You can also use an init script inside [`config/`](config/). Then open the IDE project inside `build/` 
-(If you had CMake generate one) and run!
-
-## Supported Platforms
-I have tested the following:
-| Platform | Architecture | Generator |
-| --- | --- | --- |
-| macOS | x86_64, arm64 | Xcode |
-| iOS | x86_64, arm64 | Xcode |
-| tvOS | x86_64, arm64 | Xcode |
-| visionOS* | arm64 | Xcode |
-| Windows | x86_64, arm64 | Visual Studio |
-| Linux | x86_64, arm64 | Ninja, Make |
-| Web* | wasm | Ninja, Make |
-| Android* | x86, x64, arm, arm64 | Ninja via Android Studio |
-
-*See further instructions in [`config/`](config/)
-
-Note: UWP support was [removed from SDL3](https://github.com/libsdl-org/SDL/pull/10731) during its development. For historical reasons, you can get a working UWP sample via this commit: [df270da](https://github.com/Ravbug/sdl3-sample/tree/df270daa8d6d48426e128e50c73357dfdf89afbf)
-
 ## Checking reproducibility
 
 Run `tools/check-reproducible.sh` from a clean checkout with Nix. It builds
@@ -300,13 +281,9 @@ and groups shared entries in `third_party/profiles.bzl`.
 
 Review nested pins, non-boolean definitions, framework and system library
 flags separately in `third_party/rules.bzl` and `third_party/cross.py`.
-CMake is used only for this optional maintenance workflow and the separate
-CMake build.
+Only this optional profile refresh requires CMake and Ninja.
 
-## Reporting issues
-Is something not working? Create an Issue or send a Pull Request on this repository!
-
-### Coldeer packaging
+## Coldeer packaging
 
 Build and run the Coldeer package directly with Nix from the repository root.
 
