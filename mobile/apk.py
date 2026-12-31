@@ -18,7 +18,7 @@ def package(out, sdl, manifest, activity, *args):
         work = Path(tmp)
         lib = work / "libmain.so"
         sp.check_call([os.environ["CXX"], "-shared", "-static-libstdc++", "-Wl,--no-undefined",
-                       "-Wl,-soname,libmain.so", "-Wl,-z,max-page-size=16384", *args[split+1:],
+                       "-Wl,-soname,libmain.so", "-Wl,-z,max-page-size=16384", args[split+1], "-Wl,--whole-archive", *args[split+2:], "-Wl,--no-whole-archive",
                        "-landroid", "-llog", "-ldl", "-lOpenSLES", "-lEGL", "-lGLESv2", "-o", lib])
         classes = work / "classes"
         classes.mkdir()

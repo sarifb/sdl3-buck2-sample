@@ -1,70 +1,11 @@
-"""Configure cross compilation and link the target application."""
-import json
+"""Link the target application."""
 import os
 import plistlib
 from pathlib import Path
-import re
-import shlex
 import shutil
 import subprocess as sp
 import sys
 import tempfile
-
-
-def configure(out, manifest, sdl, image, mixer, ttf, ft):
-    out = Path(out).resolve()
-    out.mkdir(parents=True, exist_ok=True)
-    sdl, image, mixer, ttf, ft = [Path(p).resolve() for p in (sdl, image, mixer, ttf, ft)]
-    cmake = ["emcmake", "cmake"] if "EM_CACHE" in os.environ else [
-        "cmake", "-DCMAKE_SYSTEM_NAME=Windows", "-DCMAKE_SYSTEM_PROCESSOR=x86_64",
-        "-DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres",
-        "-DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ONLY", "-DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY",
-        "-DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY",
-    ]
-    if os.getenv("MOBILE", "").startswith("ios"):
-        cmake = ["cmake", "-DCMAKE_SYSTEM_NAME=iOS", "-DCMAKE_OSX_ARCHITECTURES=arm64",
-                 "-DCMAKE_OSX_DEPLOYMENT_TARGET=15.0", "-DCMAKE_OSX_SYSROOT=" + os.environ["SDKROOT"],
-                 "-DCMAKE_C_COMPILER_TARGET=" + os.environ["TRIPLE"],
-                 "-DCMAKE_CXX_COMPILER_TARGET=" + os.environ["TRIPLE"],
-                 "-DCMAKE_EXE_LINKER_FLAGS=--ld-path=" + os.environ["LD64"],
-                 "-DCMAKE_AR=" + os.environ["LLVM"] + "/llvm-ar",
-                 "-DCMAKE_RANLIB=" + os.environ["LLVM"] + "/llvm-ranlib"]
-    elif os.getenv("MOBILE") == "android":
-        cmake = ["cmake", "-DCMAKE_TOOLCHAIN_FILE=" + os.environ["NDK"] + "/build/cmake/android.toolchain.cmake",
-                 "-DANDROID_ABI=arm64-v8a", "-DANDROID_PLATFORM=android-26",
-                 "-DANDROID_STL=c++_static", "-DSDL_JAR=OFF"]
-    units = []
-    for src, name, options in [
-        (sdl, "sdl", ["SDL_SHARED=OFF", "SDL_STATIC=ON", "SDL_TEST_LIBRARY=OFF",
-                      "SDL_TESTS=OFF", "SDL_INSTALL=OFF", "SDL_EXAMPLES=OFF"]),
-        (ft, "ft", ["FT_DISABLE_" + lib + "=ON" for lib in
-                    ("ZLIB", "BZIP2", "PNG", "HARFBUZZ", "BROTLI")]),
-    ]:
-        build = out / name
-        sp.check_call([*cmake, "-Wno-dev", "-G", "Ninja", "-S", src, "-B", build,
-                       "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON", "-DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON",
-                       "-DBUILD_SHARED_LIBS=OFF", "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",
-                       *["-D" + opt for opt in options]])
-        for entry in json.loads((build / "compile_commands.json").read_text()):
-            # FreeType adds DLL version resources even for static builds.
-            if entry["file"].lower().endswith(".rc"):
-                continue
-            args = shlex.split(entry["command"])[1:]
-            i = args.index("-o")
-            del args[i:i+2]
-            units.append(args)
-    for src, flags in [
-        (image, ["-DSDL_IMAGE_USE_COMMON_BACKEND", "-DLOAD_SVG", "-DLOAD_PNG"]),
-        (mixer, ["-DDECODER_OGGVORBIS_STB", "-DDECODER_WAV"]),
-        (ttf, ["-I" + str(out / "ft/include"), "-I" + str(ft / "include")]),
-    ]:
-        sources = re.findall(r"^\s+(src/\w+\.c)\s*$", (src / "CMakeLists.txt").read_text(), re.M)
-        if not sources:
-            raise ValueError(f"No sources in {src}")
-        includes = ["-I" + str(d) for d in (sdl / "include", src / "include", src / "src")]
-        for source in dict.fromkeys(sources):
-            units.append([*flags, *includes, "-c", str(src / source)])
-    Path(manifest).write_text(json.dumps(units))
 
 
 def link(out, shell, *args):
@@ -75,7 +16,7 @@ def link(out, shell, *args):
         frameworks = ("Foundation UIKit QuartzCore CoreGraphics CoreAudio AudioToolbox AVFoundation "
                       "CoreMedia CoreVideo CoreMotion CoreHaptics CoreBluetooth GameController Metal OpenGLES")
         sp.check_call([os.environ["CXX"], "-target", os.environ["TRIPLE"], "-isysroot", os.environ["SDKROOT"],
-                       "--ld-path=" + os.environ["LD64"], "-Wl,-dead_strip", *args[split+1:],
+                       "--ld-path=" + os.environ["LD64"], "-Wl,-dead_strip", "-ObjC", *args[split+1:],
                        os.environ["IOS_RUNTIME"], *["-Wl,-framework," + f for f in frameworks.split()], "-o", out / "sdl-min"])
         for asset in args[:split]:
             shutil.copyfile(asset, out / Path(asset).name)
@@ -113,4 +54,4 @@ if __name__ == "__main__":
             for directory, _, _ in os.walk(Path(tmp) / "cache"):
                 Path(directory).chmod(0o755)
             os.environ["EM_CACHE"] = str(Path(tmp) / "cache")
-        {"configure": configure, "link": link}[sys.argv[1]](*sys.argv[2:])
+        link(*sys.argv[2:])

@@ -1,7 +1,9 @@
 load("@prelude//:rules.bzl", "prebuilt_cxx_library")
 load("@coldeer//rules:providers.bzl", "ColdeerNixCandidates")
-load(":sdk.bzl", "NATIVE_ENV")
-load("@nix_toolchain//:sdk.bzl", "PINS", _CACHE = "CACHE", _LIBS = "LIB_PATHS")
+load(":sdk.bzl", "NATIVE_ENV", "Sdk")
+load("@nix_toolchain//:sdk.bzl", "PINS", "TTF_CFLAGS", "TTF_LIBS", _CACHE = "CACHE", _LIBS = "LIB_PATHS")
+
+load(":profiles.bzl", "FEATURES", "PROTOCOLS", "SOURCES", "entries")
 
 _ENV = NATIVE_ENV
 SDL_NIX_PATHS = _LIBS
@@ -22,33 +24,70 @@ archive = rule(impl = _archive, attrs = {
 })
 
 
+def _profile(sdk):
+    if sdk.platform == "native":
+        return "linux" if host_info().os.is_linux else "macos"
+    return "ios" if sdk.platform == "ios-sim" else sdk.platform
+
+def _core(ctx, sdk, src, flags, sources):
+    target = _profile(sdk)
+    features = entries(FEATURES, target)
+    if target == "linux" and host_info().arch.is_x86_64:
+        features = [f for f in features if not f.startswith(("SDL_DISABLE_SSE", "SDL_DISABLE_AVX", "SDL_DISABLE_MMX"))]
+        features.append("SDL_DISABLE_NEON")
+    header = ["#pragma once", "#include <SDL3/SDL_platform_defines.h>"]
+    header.extend(["#define " + f + " 1" for f in features])
+    if target == "linux":
+        header.extend(["#define SDL_XKBCOMMON_VERSION_MINOR 13", "#define SDL_XKBCOMMON_VERSION_PATCH 2"])
+        protocols = ctx.actions.declare_output("protocols", dir = True)
+        ctx.actions.run(cmd_args("python3", ctx.attrs.script, "wayland", src, protocols.as_output()), env = sdk.env, category = "wayland")
+        flags.add(cmd_args(protocols, format = "-I{}"))
+        sources.extend([protocols.project(name + "-protocol.c") for name in PROTOCOLS])
+    config = ctx.actions.write("config/SDL_build_config.h", "\n".join(header) + "\n")
+    flags.add(cmd_args(config, parent = 1, format = "-I{}"), "-DSDL_STATIC_LIB", "-DUSING_GENERATED_CONFIG_H",
+              "-fno-strict-aliasing", cmd_args(src, format = "-idirafter{}/src/video/khronos"))
+    if target in ["ios", "macos", "linux"]:
+        flags.add("-D_REENTRANT")
+    if target in ["ios", "macos"]:
+        flags.add("-fobjc-arc")
+    if target == "android":
+        flags.add("-DGL_GLEXT_PROTOTYPES", "-DANDROID")
+
 def _library(ctx):
-    env = _ENV
+    sdk = ctx.attrs.sdk[Sdk]
     src = ctx.attrs.src
-    core = ctx.attrs.core
-    flags = ctx.attrs.flags
-    cfg = ctx.actions.declare_output("config", dir = True)
-    manifest = ctx.actions.declare_output("units.json")
-    link = ctx.actions.declare_output("link.rsp")
-    ctx.actions.run(cmd_args("python3", ctx.attrs.script, "configure", src, cfg.as_output(), manifest.as_output(), link.as_output()), env = env, category = "configure")
+    project = ctx.attrs.project
+    profile = _profile(sdk) if project == "SDL" else project
+    sources = [src.project(path) for path in entries(SOURCES, profile)]
+    flags = cmd_args(sdk.flags, "-O2", ctx.attrs.flags, cmd_args(src, format = "-I{}/include"), cmd_args(src, format = "-I{}/src"))
+    if ctx.attrs.core:
+        flags.add(cmd_args(ctx.attrs.core, format = "-I{}/include"))
+    if project == "SDL":
+        _core(ctx, sdk, src, flags, sources)
+    elif project == "SDL_ttf":
+        if sdk.platform == "native":
+            flags.add(TTF_CFLAGS)
+        else:
+            flags.add(cmd_args(ctx.attrs.ft, format = "-I{}/include"))
+    elif project == "freetype":
+        flags.add("-DFT2_BUILD_LIBRARY", "-DFT_PUBLIC_FUNCTION_ATTRIBUTE=")
+    objects = []
+    for i, source in enumerate(sources):
+        obj = ctx.actions.declare_output(str(i) + ".o")
+        args = cmd_args(sdk.env["CC"], flags, "-c", source, "-o", obj.as_output())
+        ctx.actions.run(args, category = "compile", identifier = str(i), env = sdk.env)
+        objects.append(obj)
     lib = ctx.actions.declare_output("lib" + ctx.label.name + ".a")
-
-    def compile_units(ctx, artifacts, outputs):
-        objects = []
-        for i, unit in enumerate(artifacts[manifest].read_json()):
-            obj = ctx.actions.declare_output(str(i) + ".o")
-            args = cmd_args(env["CC"], "-O2", flags, unit, "-o", obj.as_output(), hidden = [src, cfg])
-            if core:
-                args.add(cmd_args(core, format = "-I{}/include"))
-            ctx.actions.run(args, category = "compile", identifier = str(i), env = env)
-            objects.append(obj)
-        ctx.actions.run(cmd_args(env["AR"], "rcs", outputs[lib].as_output(), objects), env = env, category = "archive")
-
-    ctx.actions.dynamic_output(dynamic = [manifest], inputs = [], outputs = [lib.as_output()], f = compile_units)
-    return [DefaultInfo(default_output = lib, sub_targets = {"link": [DefaultInfo(default_output = link)]}), ColdeerNixCandidates(paths = SDL_NIX_PATHS, path_files = [])]
+    ctx.actions.run(cmd_args(sdk.env["AR"], "rcs", lib.as_output(), objects), env = sdk.env, category = "archive")
+    return [DefaultInfo(default_output = lib), ColdeerNixCandidates(paths = SDL_NIX_PATHS, path_files = [])]
 
 library = rule(impl = _library, attrs = {
-    "src": attrs.source(), "core": attrs.option(attrs.source(), default = None), "flags": attrs.list(attrs.string()),
+    "project": attrs.string(),
+    "sdk": attrs.toolchain_dep(default = "//third_party:sdk"),
+    "src": attrs.source(),
+    "core": attrs.option(attrs.source(), default = None),
+    "ft": attrs.option(attrs.source(), default = None),
+    "flags": attrs.list(attrs.string(), default = []),
     "script": attrs.source(default = "//third_party:driver.py"),
 })
 
@@ -68,13 +107,21 @@ def sdl_library(name, project, flags = []):
     library(
         name = target,
         src = ":" + project + "_src",
+        project = project,
         core = None if project == "SDL" else ":SDL_src",
-        flags = flags,
+        ft = select({":target[native]": None, "DEFAULT": ":freetype_src"}) if project == "SDL_ttf" else None,
+        flags = select({":target[native]": flags, "DEFAULT": []}) if project == "SDL_ttf" else flags,
+        visibility = ["PUBLIC"],
     )
-    # Keep Linux shared libraries discoverable outside the Nix development shell.
-    link_flags = ["@$(location :" + target + "[link])"]
-    if project == "SDL" and host_info().os.is_linux:
-        link_flags.extend(["-Wl,-rpath," + path + "/lib" for path in SDL_NIX_PATHS])
+    link_flags = []
+    if project == "SDL_ttf":
+        link_flags = TTF_LIBS
+    if project == "SDL":
+        if host_info().os.is_linux:
+            link_flags = "-lm -lasound -lpulse -lXcursor -lXfixes -lXrandr -lXrender -lXss -lXtst -lXi -lXext -lX11 -lwayland-egl -lwayland-client -lwayland-cursor -lEGL -lxkbcommon".split()
+            link_flags.extend(["-Wl,-rpath," + path + "/lib" for path in SDL_NIX_PATHS])
+        else:
+            link_flags = "-lm -framework CoreMedia -framework CoreVideo -framework Cocoa -Xlinker -weak_framework -Xlinker UniformTypeIdentifiers -framework IOKit -framework ForceFeedback -framework Carbon -framework CoreAudio -framework AudioToolbox -framework AVFoundation -framework Foundation -framework GameController -framework Metal -framework QuartzCore -Xlinker -weak_framework -Xlinker CoreHaptics".split()
     prebuilt_cxx_library(
         name = name,
         static_lib = ":" + target,

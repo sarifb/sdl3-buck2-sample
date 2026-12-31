@@ -32,8 +32,20 @@ as fixed-output derivations so compilation can run offline.
 Build libraries individually with `buck2 build //third_party:sdl3`,
 `//third_party:sdl3_image`, `//third_party:sdl3_mixer` or
 `//third_party:sdl3_ttf`. Buck2 compiles and archives each library.
-SDL core uses CMake configuration probes to select platform sources,
-generated headers and framework flags. The add-ons use a reduced feature
+Native and cross builds share the archive rules in `third_party/BUCK`.
+Buck2 selects a platform and SDK, writes SDL's configuration header, and
+compiles the sources listed in `third_party/profiles.bzl`. The Buck2 path
+doesn't invoke CMake. To inspect or build one configured library, run
+
+```sh
+buck2 cquery 'deps(//:sdl-min-web)'
+buck2 build --target-platforms //third_party:web //third_party:sdl3_archive
+```
+
+The `//third_party:sdk` toolchain reads Nix store locations from the generated
+cell. Each cross application selects its platform through a configured alias.
+The mobile shells supply SDKs that require license acceptance or local Xcode.
+The add-ons use a reduced feature
 set for this sample, including SVG, PNG, Ogg Vorbis and TrueType.
 The executable needs the three assets alongside it.
 
@@ -127,7 +139,7 @@ The data file contains the font, SVG and Ogg audio. A static host must
 serve WebAssembly with the `application/wasm` MIME type.
 
 The flake supplies Emscripten. Buck2 compiles the pinned SDL libraries
-and FreeType for wasm32 using CMake configuration probes. The browser
+and FreeType for wasm32. The browser
 build uses FreeType alone for the sample text and omits the native
 HarfBuzz and PlutoSVG extensions. SDL_image handles the tiger SVG.
 
@@ -166,7 +178,11 @@ Edit `third_party/deps.txt`. Each row contains the project name, archive
 URL with full commit, SHA-256, SHA-1 and byte count. Buck2 uses the last
 two fields for download metadata. Verify the upstream revision and compute
 all fields from the same archive. Check the upstream CMake source lists,
-feature flags and nested dependency revisions when updating. Rebuild both
+feature flags and nested dependency revisions when updating. Update the
+matching `SOURCES`, `FEATURES` and Wayland protocol lists in
+`third_party/profiles.bzl`. Keys group platforms that share entries. The
+iOS simulator shares the iOS profile and uses a separate SDK and target triple.
+Check framework and system library flags in `rules.bzl` and `cross.py`. Rebuild both
 paths in clean output directories.
 
 ## Reporting issues

@@ -27,7 +27,7 @@
                 sha256 = builtins.elemAt fields 2;
               };
             }) (builtins.filter (line: p.lib.hasPrefix "SDL" line || (cross && p.lib.hasPrefix "freetype " line)) pins));
-          tools = with p; [ buck2 cmake ninja python3 pkg-config gnutar gzip llvmPackages.clang llvmPackages.bintools coreutils ] ++ p.lib.optionals linux [ p.wayland-scanner ];
+          tools = with p; [ buck2 python3 pkg-config gnutar gzip llvmPackages.clang llvmPackages.bintools coreutils ] ++ p.lib.optionals linux [ p.wayland-scanner ];
           libs = with p; [ freetype harfbuzz plutosvg plutovg ] ++ lib.optionals linux [
             libx11 libxcb libxext libxrandr libxrender libxcursor libxi libxscrnsaver libxfixes libxtst
             libGL libglvnd alsa-lib libpulseaudio libxkbcommon wayland wayland-protocols
@@ -40,8 +40,7 @@
             cp -f ${cell.toolchain}/defs.bzl .coldeer/generated/
             export SDL_EMSCRIPTEN=${if target == "web" || target == "shell" then p.emscripten else ""}
             export SDL_MINGW=${if linux && (target == "windows" || target == "shell") then import ./nix/llvm-mingw.nix { pkgs = p; } else ""}
-            export SDL_CROSS_PATH=${p.lib.makeBinPath (with p; [ python3 cmake ninja coreutils nodejs bash gnugrep gnused findutils gawk which file unzip ])}
-            export CMAKE_PREFIX_PATH=${p.lib.optionalString linux (p.lib.concatMapStringsSep ":" (lib: "${p.lib.getDev lib}:${p.lib.getLib lib}") libs)}
+            export SDL_CROSS_PATH=${p.lib.makeBinPath (with p; [ python3 coreutils nodejs bash gnugrep gnused findutils gawk which file unzip ])}
             export SDL_NIX_PATHS='${builtins.toJSON (map (lib: "${p.lib.getLib lib}") libs)}'
             export CC=${p.llvmPackages.clang}/bin/clang CXX=${p.llvmPackages.clang}/bin/clang++
             export AR=${p.llvmPackages.bintools}/bin/ar

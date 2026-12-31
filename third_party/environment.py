@@ -1,10 +1,12 @@
 """Expose only Nix tool paths and compiler settings to Buck actions."""
 import json
 import os
+import shlex
+import subprocess
 from pathlib import Path
 
 env = {k: v for k, v in os.environ.items()
-       if k.startswith(("NIX_CFLAGS", "NIX_LDFLAGS", "NIX_CC", "NIX_BINTOOLS", "NIX_HARDENING", "PKG_CONFIG", "CMAKE_PREFIX", "MACOSX_DEPLOYMENT", "SDKROOT"))
+       if k.startswith(("NIX_CFLAGS", "NIX_LDFLAGS", "NIX_CC", "NIX_BINTOOLS", "NIX_HARDENING", "PKG_CONFIG", "MACOSX_DEPLOYMENT", "SDKROOT"))
        or k in ("CC", "CXX", "AR")}
 env["PATH"] = ":".join(p for p in os.environ["PATH"].split(":") if p.startswith("/nix/store/"))
 pins = dict((name, [url, sha, sha1, int(size)]) for name, url, sha, sha1, size in
@@ -29,7 +31,15 @@ if os.getenv("SDL_ANDROID_JAR"):
         "BUILD_TOOLS": os.environ["SDL_ANDROID_TOOLS"],
     }
 # Keep the Nix inputs in the generated toolchain cell, separate from user config.
-settings = dict(NATIVE=env, MOBILE=mobile, MINGW=os.environ["SDL_MINGW"],
+def ttf_flags(flag):
+    if not os.getenv("PKG_CONFIG_PATH"):
+        return []
+    return shlex.split(subprocess.check_output(
+        ["pkg-config", flag, "freetype2", "harfbuzz", "plutosvg"], text=True))
+
+
+settings = dict(TTF_CFLAGS=ttf_flags("--cflags"), TTF_LIBS=ttf_flags("--libs"),
+                NATIVE=env, MOBILE=mobile, MINGW=os.environ["SDL_MINGW"],
                 EM=os.environ["SDL_EMSCRIPTEN"], CROSS_PATH=os.environ["SDL_CROSS_PATH"],
                 LIB_PATHS=json.loads(os.environ["SDL_NIX_PATHS"]), PINS=pins,
                 CACHE=os.getenv("SDL_CACHE", ""))
