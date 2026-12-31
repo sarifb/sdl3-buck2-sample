@@ -34,12 +34,14 @@ compilation_database(
     name = "compdb",
     app = "sdl-min",
     deps = _DEPS,
-    examples = ["//tests:rect", "//benchmarks:all"],
+    examples = ["//common:visibility", "//tests:rect", "//benchmarks:all"],
 )
 
 cpp_format(
     name = "fmt",
     srcs = glob(["src/**/*." + ext for ext in ["cc", "cpp", "cxx", "h", "hh", "hpp", "hxx"]]) + [
+        "//common:header",
+        "//common:implementation",
         "//tests:example",
         "//benchmarks:example",
     ],

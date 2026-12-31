@@ -44,7 +44,7 @@ def main(manifest, native=(), lint=False):
     if lint:
         commands = [entry for entry in commands
                     if any((root / entry["file"]).is_relative_to(root / folder)
-                           for folder in ("src", "tests", "benchmarks"))]
+                           for folder in ("src", "common", "tests", "benchmarks"))]
         if not commands:
             raise SystemExit("No application sources in the compilation database")
     cache = {}

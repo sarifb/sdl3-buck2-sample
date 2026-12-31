@@ -1,0 +1,16 @@
+load("//third_party:rules.bzl", "source")
+load("@prelude//:rules.bzl", "cxx_library")
+
+cxx_library(
+    name = "visibility",
+    srcs = ["visibility.cpp"],
+    exported_headers = ["visibility.hpp"],
+    header_namespace = "common",
+    compiler_flags = ["-std=c++20", "-O2"],
+    exported_deps = ["//third_party:sdl3"],
+    preferred_linkage = "static",
+    visibility = ["PUBLIC"],
+)
+
+source(name = "implementation", src = "visibility.cpp", visibility = ["PUBLIC"])
+source(name = "header", src = "visibility.hpp", visibility = ["PUBLIC"])

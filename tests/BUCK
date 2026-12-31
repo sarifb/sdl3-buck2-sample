@@ -6,7 +6,7 @@ cxx_test(
     srcs = ["rect_test.cpp"],
     compiler_flags = ["-std=c++20"],
     visibility = ["PUBLIC"],
-    deps = ["//third_party:gtest_main", "//third_party:sdl3"],
+    deps = ["//common:visibility", "//third_party:gtest_main", "//third_party:sdl3"],
 )
 
 source(name = "example", src = "rect_test.cpp", visibility = ["PUBLIC"])

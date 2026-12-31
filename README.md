@@ -63,7 +63,16 @@ buck2 test //tests:
 buck2 run //benchmarks:all
 ```
 
-[The GoogleTest examples](tests/rect_test.cpp) check how a sprite is clipped
+Both targets link the Buck2 library [`//common:visibility`](common/BUCK).
+The `VisiblePixels` test checks the pixel count for a fully visible, partially
+visible and offscreen sprite. To benchmark the same [C++ function](common/visibility.cpp)
+in all three cases, run
+
+```sh
+buck2 run //benchmarks:all -- --benchmark_filter=BM_VisiblePixels
+```
+
+[The GoogleTest examples](tests/rect_test.cpp) also check how a sprite is clipped
 at the viewport boundary and whether touching edges count as overlap.
 [The Google Benchmark example](benchmarks/rect_benchmark.cpp) measures the
 same clipping operation at three horizontal positions. To run just the
