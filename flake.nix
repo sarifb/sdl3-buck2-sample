@@ -66,7 +66,9 @@
           '';
           shell = withAndroid: withIos: p.mkShell {
             packages = tools ++ libs ++ p.lib.optionals withAndroid android.packages;
-            shellHook = prepare + ''
+            shellHook = prepare + p.lib.optionalString withAndroid (android.env + ''
+              export PATH="$SDL_ANDROID_TOOLS:$ANDROID_HOME/platform-tools:$PATH"
+            '') + ''
               export PATH=${p.writeShellScriptBin "buck2" ''
                 config=${config "shell" withAndroid withIos}
                 real=${p.buck2}/bin/buck2
@@ -97,6 +99,9 @@
           useIos = iosEnabled system && builtins.getEnv "SDL_XCODE_DEVELOPER_DIR" != "";
         in {
           shell = shell useAndroid useIos;
+          windowsShell = (shell false false).overrideAttrs (old: {
+            nativeBuildInputs = old.nativeBuildInputs ++ [ p.wine64 ];
+          });
           iosShell = shell useAndroid true;
           androidShell = shell true useIos;
           package = target:
@@ -124,7 +129,9 @@
           };
         };
     in {
-      devShells = each (system: { default = (setup system).shell; } // nixpkgs.lib.optionalAttrs (androidEnabled system) {
+      devShells = each (system: { default = (setup system).shell; } // nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
+        windows = (setup system).windowsShell;
+      } // nixpkgs.lib.optionalAttrs (androidEnabled system) {
         android = (setup system).androidShell;
       } // nixpkgs.lib.optionalAttrs (iosEnabled system) {
         ios = (setup system).iosShell;

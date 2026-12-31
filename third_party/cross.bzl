@@ -31,12 +31,18 @@ def _cross(ctx):
         ctx.actions.run(cmd_args("python3", packager[0], "sign", package.as_output(), unsigned), category = "apk_sign", env = env, local_only = True)
     else:
         ctx.actions.run(cmd_args("python3", driver, "package", package.as_output(), linked, shell, assets), category = "bundle", env = env)
-    return [DefaultInfo(default_output = package, sub_targets = stages)]
+    run = cmd_args("python3", ctx.attrs.launcher, platform)
+    if packager:
+        run.add(unsigned, packager[0])
+    else:
+        run.add(package)
+    return [DefaultInfo(default_output = package, sub_targets = stages), RunInfo(args = run)]
 
 _target = rule(impl = _cross, attrs = {
     "libraries": attrs.list(attrs.dep(providers = [Headers])),
     "sdl": attrs.source(),
     "main": attrs.source(),
+    "launcher": attrs.source(),
     "assets": attrs.list(attrs.source()),
     "shell": attrs.option(attrs.source(), default = None),
     "sdk": attrs.toolchain_dep(default = "//third_party:sdk"),
@@ -50,6 +56,7 @@ def cross_sample(name, srcs, deps, assets, shell, android):
     _target(
         name = name,
         main = srcs[0],
+        launcher = "tools/launch.py",
         assets = assets,
         shell = select({"//third_party:target[web]": shell, "DEFAULT": None}),
         driver = "//third_party:cross.py",

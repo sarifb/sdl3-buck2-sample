@@ -24,6 +24,25 @@ buck2 build //:sdl-min --show-output
 buck2 run //:sdl-min
 ```
 
+### Running cross targets
+
+Use the shell for the desired platform. The web launcher binds to localhost
+and opens the default browser. Stop it with Ctrl+C. For a headless server use
+`buck2 run //:sdl-min-web -- --no-browser --port 0` and follow the printed URL.
+
+```sh
+nix develop -c buck2 run //:sdl-min-web
+nix develop .#windows -c buck2 run //:sdl-min-windows
+nix develop --impure .#ios -c buck2 run //:sdl-min-ios-sim
+```
+
+The Windows shell provides Wine on x86_64 Linux. The simulator launcher uses
+Xcode and an installed iOS runtime. It prefers a booted simulator or boots
+an available iPhone. Pass `-- --device UDID` to select one. Physical iOS
+hardware requires a signed, provisioned device bundle.
+
+### Build settings
+
 Buck2 defaults to release mode. Pass `-c sample.mode=debug` for symbols and
 unoptimized code, `-c sample.mode=size` for size optimization or
 `-c sample.mode=sanitize` for native AddressSanitizer and UndefinedBehaviorSanitizer.
@@ -93,6 +112,13 @@ mkdir -p build
 NIXPKGS_ACCEPT_ANDROID_SDK_LICENSE=1 nix build --impure .#android --out-link build/android-nix
 NIXPKGS_ACCEPT_ANDROID_SDK_LICENSE=1 nix develop --impure .#android -c adb install build/android-nix/sdl-min-debug.apk
 ```
+
+To install and launch on a connected device, run
+`NIXPKGS_ACCEPT_ANDROID_SDK_LICENSE=1 nix develop --impure .#android -c buck2 run //:sdl-min-android`.
+Use `-- --serial SERIAL` to select a device. The launcher signs the unsigned
+APK with a reusable development key in `$XDG_DATA_HOME/sdl-min/debug.jks`
+(default `~/.local/share/sdl-min/debug.jks`) and uses `adb install -r`.
+It never automatically uninstalls an app.
 
 For direct Buck2 builds, run
 `NIXPKGS_ACCEPT_ANDROID_SDK_LICENSE=1 nix develop --impure .#android -c buck2 build //:sdl-min-android --out build/android`.
