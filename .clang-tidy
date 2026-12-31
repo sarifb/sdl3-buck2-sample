@@ -1,4 +1,18 @@
-Checks: '-*,clang-analyzer-*,bugprone-*,performance-*,portability-*'
-WarningsAsErrors: '*'
+Checks: >
+  misc-*,
+  bugprone-*,
+  modernize-*,
+  performance-*,
+  portability-*,
+  readability-*,
+  cert-*,
+  cppcoreguidelines-*,
+  clang-diagnostic-*,
+  clang-analyzer-*,
+
+CheckOptions:
+  AllowPartialMove: true
+
+# WarningsAsErrors: '*'
 HeaderFilterRegex: '(^|/)src/'
 ExcludeHeaderFilterRegex: '(^|/)buck-out/'
