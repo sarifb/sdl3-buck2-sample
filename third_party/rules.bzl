@@ -1,6 +1,6 @@
 load("@prelude//:rules.bzl", "prebuilt_cxx_library")
 load("@coldeer//rules:providers.bzl", "ColdeerNixCandidates")
-load(":sdk.bzl", "Sdk")
+load(":sdk.bzl", "Sdk", "enabled")
 load("@nix_toolchain//:sdk.bzl", "NATIVE", "PINS", "TTF_CFLAGS", "TTF_LIBS", _CACHE = "CACHE", _LIBS = "LIB_PATHS")
 
 load(":profiles.bzl", "FEATURES", "PROTOCOLS", "SOURCES", "entries")
@@ -32,6 +32,9 @@ def _profile(sdk):
 def _core(ctx, sdk, src, flags, sources):
     target = _profile(sdk)
     features = entries(FEATURES, target)
+    for backend in ["metal", "vulkan"]:
+        if not enabled(backend):
+            features = [f for f in features if f != "SDL_VIDEO_RENDER_" + backend.upper()]
     if target == "linux" and host_info().arch.is_x86_64:
         features = [f for f in features if not f.startswith(("SDL_DISABLE_SSE", "SDL_DISABLE_AVX", "SDL_DISABLE_MMX"))]
         features.append("SDL_DISABLE_NEON")
@@ -59,7 +62,7 @@ def _library(ctx):
     project = ctx.attrs.project
     profile = _profile(sdk) if project == "SDL" else project
     sources = [src.project(path) for path in entries(SOURCES, profile)]
-    flags = cmd_args(sdk.flags, "-O2", ctx.attrs.flags, cmd_args(src, format = "-I{}/include"), cmd_args(src, format = "-I{}/src"))
+    flags = cmd_args(sdk.flags, ctx.attrs.flags, cmd_args(src, format = "-I{}/include"), cmd_args(src, format = "-I{}/src"))
     if ctx.attrs.core:
         flags.add(cmd_args(ctx.attrs.core, format = "-I{}/include"))
     if project == "SDL":

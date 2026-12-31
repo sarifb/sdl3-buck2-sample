@@ -1,5 +1,5 @@
 load("@prelude//:rules.bzl", "configured_alias")
-load(":sdk.bzl", "Sdk")
+load(":sdk.bzl", "MODE", "Sdk")
 
 def _cross(ctx):
     sdk = ctx.attrs.sdk[Sdk]
@@ -15,14 +15,14 @@ def _cross(ctx):
     packager = ctx.attrs.packager
 
     app = ctx.actions.declare_output("main.o")
-    cmd = cmd_args(env["CXX"], flags, "-std=c++20", "-O2", "-c", main, "-o", app.as_output())
+    cmd = cmd_args(env["CXX"], flags, "-std=c++20", "-c", main, "-o", app.as_output())
     for src in srcs:
         cmd.add(cmd_args(src, format = "-I{}/include"))
     ctx.actions.run(cmd, category = "cross_main", env = env)
     if packager:
         command = cmd_args("python3", packager[0], package.as_output(), shell, packager[1:])
     else:
-        command = cmd_args("python3", driver, "link", package.as_output(), shell)
+        command = cmd_args("python3", driver, MODE, package.as_output(), shell)
     ctx.actions.run(cmd_args(command, assets, "--", app, ctx.attrs.libraries), category = "cross_link", env = env, local_only = bool(packager))
     return [DefaultInfo(default_output = package)]
 

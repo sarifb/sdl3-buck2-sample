@@ -8,9 +8,23 @@ NATIVE_ENV = dict(NATIVE, CC = CC, CXX = CXX, AR = AR)
 Sdk = provider(fields = ["platform", "env", "flags"])
 _TARGETS = ["web", "windows", "android", "ios", "ios-sim"]
 
+MODE = read_config("sample", "mode", "release")
+_MODES = {
+    "release": ["-O2"],
+    "debug": ["-O0", "-g"],
+    "size": ["-Oz", "-DNDEBUG"],
+    "sanitize": ["-O1", "-g", "-fsanitize=address,undefined", "-fno-omit-frame-pointer"],
+}
+def mode_flags():
+    if MODE not in _MODES:
+        fail("Unknown sample.mode: " + MODE + ". Choose " + ", ".join(_MODES.keys()))
+    return _MODES[MODE]
+
 def _toolchain(ctx):
     if ctx.attrs.platform == "native":
-        return [DefaultInfo(), Sdk(platform = "native", env = NATIVE_ENV, flags = [])]
+        return [DefaultInfo(), Sdk(platform = "native", env = NATIVE_ENV, flags = mode_flags())]
+    if MODE == "sanitize":
+        fail("Sanitizers require a native desktop target")
     windows = ctx.attrs.platform == "windows"
     if windows and not _MINGW:
         fail("The Windows cross-compiler requires a Linux host. Enter nix develop on Linux.")
@@ -39,7 +53,7 @@ def _toolchain(ctx):
             fail("Use the default Nix development shell for WebAssembly")
         env.update({"CC": cc, "CXX": cxx, "EM_CACHE": _EM + "/share/emscripten/cache", "EMCC_CORES": "2"})
     env["AR"] = AR if platform != "web" else "emar"
-    return [DefaultInfo(), Sdk(platform = platform, env = env, flags = flags)]
+    return [DefaultInfo(), Sdk(platform = platform, env = env, flags = flags + mode_flags())]
 
 _sdk = rule(impl = _toolchain, is_toolchain_rule = True, attrs = {"platform": attrs.string()})
 
@@ -51,3 +65,13 @@ def sdks():
         platform(name = name, constraint_values = [value], visibility = ["PUBLIC"])
         choices[value] = name
     _sdk(name = "sdk", platform = select(choices), visibility = ["PUBLIC"])
+
+_OPTIONAL = ["png", "wav", "harfbuzz", "plutosvg", "vulkan", "metal"]
+
+_DISABLED = [v for v in read_config("sample", "disable", "").split(",") if v]
+
+def enabled(feature):
+    for value in _DISABLED:
+        if value not in _OPTIONAL:
+            fail("Unknown optional feature: " + value)
+    return feature not in _DISABLED

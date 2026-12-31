@@ -31,12 +31,12 @@ def link(out, shell, *args):
         exe = out / "sdl-min.exe"
         # SDL's Windows base libraries plus the DirectInput joystick backend.
         libs = "kernel32 user32 gdi32 winmm imm32 ole32 oleaut32 version uuid advapi32 setupapi shell32 dinput8"
-        sp.check_call([os.environ["CXX"], "-static", "-s", "-mwindows", "-Wl,--no-insert-timestamp",
+        sp.check_call([os.environ["CXX"], "-static", *([] if sys.argv[1] == "debug" else ["-s"]), "-mwindows", "-Wl,--no-insert-timestamp",
                        *args[split+1:], *["-l" + lib for lib in libs.split()], "-o", exe])
         for asset in args[:split]:
             shutil.copyfile(asset, out / Path(asset).name)
         return
-    cmd = ["em++", "-O2", *args[split+1:], "-sALLOW_MEMORY_GROWTH=1",
+    cmd = ["em++", {"debug": "-O0", "size": "-Oz", "release": "-O2"}[sys.argv[1]], *args[split+1:], "-sALLOW_MEMORY_GROWTH=1",
            "-sEXPORTED_RUNTIME_METHODS=callMain", "-sENVIRONMENT=web", "-o", out / "sample.js"]
     for asset in args[:split]:
         cmd += ["--preload-file", asset + "@/" + Path(asset).name]

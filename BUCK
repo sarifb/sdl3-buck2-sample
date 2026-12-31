@@ -1,3 +1,4 @@
+load("//third_party:sdk.bzl", "MODE", "mode_flags")
 load("//third_party:cross.bzl", "cross_sample")
 load("@coldeer//rules:defs.bzl", "coldeer_package")
 load("@prelude//:rules.bzl", "cxx_binary")
@@ -7,7 +8,8 @@ cxx_binary(
     name = "sdl-min-bin",
     executable_name = "sdl-min",
     srcs = ["src/main.cpp"],
-    compiler_flags = ["-std=c++20", "-O2"],
+    compiler_flags = ["-std=c++20"] + mode_flags(),
+    linker_flags = ["-fsanitize=address,undefined"] if MODE == "sanitize" else [],
     deps = [
         "//third_party:sdl3_ttf",
         "//third_party:sdl3_image",

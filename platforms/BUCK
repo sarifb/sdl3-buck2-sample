@@ -1,0 +1,14 @@
+load("@prelude//:rules.bzl", "platform")
+
+# Native labels only exist on the matching host.
+_native = ("linux-" if host_info().os.is_linux else "macos-") + ("arm64" if host_info().arch.is_aarch64 else "x86_64")
+_targets = {
+    _native: "native",
+    "android-arm64": "android",
+    "ios-arm64": "ios",
+    "ios-sim-arm64": "ios-sim",
+    "wasm32": "web",
+    "windows-x86_64": "windows",
+}
+
+[platform(name = name, constraint_values = ["//third_party:target[" + target + "]"], visibility = ["PUBLIC"]) for name, target in _targets.items()]

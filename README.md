@@ -24,6 +24,16 @@ buck2 build //:sdl-min --show-output
 buck2 run //:sdl-min
 ```
 
+Buck2 defaults to release mode. Pass `-c sample.mode=debug` for symbols and
+unoptimized code, `-c sample.mode=size` for size optimization or
+`-c sample.mode=sanitize` for native AddressSanitizer and UndefinedBehaviorSanitizer.
+Build modes affect C and C++ compilation. Android packages remain debug-signed.
+
+Disable optional codecs, native font extensions or SDL renderers with
+`-c sample.disable=png,wav,harfbuzz,plutosvg,metal,vulkan`. Omit features you
+want to keep. This changes compile definitions. Nix still provides the desktop
+development libraries and the sample keeps its required SVG and Vorbis support.
+
 The shell generates an ignored `.coldeer/generated/sdk.bzl` with tool paths and
 archive metadata. Re-enter it after changing pins or the flake. Buck2
 downloads the four SDL archives directly. The Nix package prefetches them
