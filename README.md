@@ -37,6 +37,50 @@ generated headers and framework flags. The add-ons use a reduced feature
 set for this sample, including SVG, PNG, Ogg Vorbis and TrueType.
 The executable needs the three assets alongside it.
 
+### Android ARM64
+
+On x86_64 Linux or Apple Silicon macOS, Nix supplies JDK 17, Android SDK 35,
+build tools 35 and NDK 28. Only run the following commands if you accept the
+[Android SDK license](https://developer.android.com/studio/terms). The variable
+applies to that invocation only.
+
+```sh
+mkdir -p build
+NIXPKGS_ACCEPT_ANDROID_SDK_LICENSE=1 nix build --impure .#android --out-link build/android-nix
+NIXPKGS_ACCEPT_ANDROID_SDK_LICENSE=1 nix develop --impure .#android -c adb install build/android-nix/sdl-min-debug.apk
+```
+
+For direct Buck2 builds, run
+`NIXPKGS_ACCEPT_ANDROID_SDK_LICENSE=1 nix develop --impure .#android -c buck2 build //:sdl-min-android --out build/android`.
+The APK targets ARM64 devices running Android 8 (API 26) or later.
+Each fresh packaging action generates a temporary debug key. Upgrading an
+installation signed by a different key requires uninstalling the old app first,
+which deletes its local data.
+
+### iOS ARM64
+
+Use Apple Silicon macOS with full Xcode installed. Nix supplies LLVM and imports
+the iPhoneOS and iPhoneSimulator SDKs and compiler runtimes from Xcode into
+the local store. This requires `--impure`. For a custom Xcode location, set
+`SDL_XCODE_DEVELOPER_DIR` to its `Contents/Developer` directory.
+
+```sh
+mkdir -p build
+nix build --impure .#ios-sim --out-link build/ios-sim
+nix build --impure .#ios --out-link build/ios
+```
+
+To run on a booted iOS 15 or newer simulator with Xcode selected, use
+
+```sh
+xcrun simctl install booted build/ios-sim/sdl-min.app
+xcrun simctl launch booted com.sarifb.sdlmin
+```
+
+The device bundle at `build/ios/sdl-min.app` needs developer signing and a
+provisioning profile before installation. To build both bundles directly, run
+`nix develop --impure .#ios -c buck2 build //:sdl-min-ios //:sdl-min-ios-sim --show-simple-output`.
+
 ### Windows x86_64 from Linux
 
 On x86_64 Linux, cross-compile the Windows GUI application with the

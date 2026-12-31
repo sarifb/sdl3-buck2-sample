@@ -64,3 +64,32 @@ jobs:
           for file in Inter-VariableFont.ttf gs_tiger.svg the_entertainer.ogg; do
             cmp "src/$file" "result/$file"
           done
+
+  ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - run: |
+          export SDL_XCODE_DEVELOPER_DIR="$(xcode-select -p)"
+          for target in ios ios-sim; do
+            nix build --impure -L ".#$target" --out-link "$target"
+            app="$target/sdl-min.app"
+            plutil -lint "$app/Info.plist"
+            file "$app/sdl-min" | grep arm64
+            for file in Inter-VariableFont.ttf gs_tiger.svg the_entertainer.ogg; do
+              cmp "src/$file" "$app/$file"
+            done
+          done
+
+  android:
+    if: vars.NIXPKGS_ACCEPT_ANDROID_SDK_LICENSE == '1'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - env:
+          NIXPKGS_ACCEPT_ANDROID_SDK_LICENSE: ${{ vars.NIXPKGS_ACCEPT_ANDROID_SDK_LICENSE }}
+        run: |
+          nix build --impure -L .#android
+          unzip -t result/sdl-min-debug.apk classes.dex lib/arm64-v8a/libmain.so

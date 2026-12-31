@@ -4,10 +4,14 @@
   outputs = { self, nixpkgs, coldeer }:
     let
       each = nixpkgs.lib.genAttrs [ "aarch64-darwin" "x86_64-linux" "aarch64-linux" ];
+      androidEnabled = system: system != "aarch64-linux" && builtins.getEnv "NIXPKGS_ACCEPT_ANDROID_SDK_LICENSE" == "1";
+      iosEnabled = system: system == "aarch64-darwin" && builtins ? currentSystem;
       setup = system:
         let
           p = nixpkgs.legacyPackages.${system};
           linux = p.stdenv.hostPlatform.isLinux;
+          iosEnv = import ./nix/ios.nix { pkgs = p; };
+          android = import ./nix/android.nix { inherit nixpkgs system; };
           cell = if coldeer ? lib.mkBuck2Cell
             then coldeer.lib.mkBuck2Cell { pkgs = p; }
             else import ./nix/legacy-coldeer.nix { inherit p coldeer; };
@@ -28,7 +32,9 @@
             libx11 libxcb libxext libxrandr libxrender libxcursor libxi libxscrnsaver libxfixes libxtst
             libGL libglvnd alsa-lib libpulseaudio libxkbcommon wayland wayland-protocols
           ];
-          env = target: ''
+          env = target:
+            (if target == "android" then android.env
+             else if p.lib.hasPrefix "ios" target then iosEnv else "") + ''
             mkdir -p .coldeer/cell .coldeer/generated
             ${p.rsync}/bin/rsync -rc --delete ${cell.source}/ .coldeer/cell/
             cp -f ${cell.toolchain}/defs.bzl .coldeer/generated/
@@ -43,12 +49,20 @@
             python3 third_party/environment.py
           '';
         in {
+          iosShell = p.mkShell {
+            packages = tools;
+            shellHook = env "ios";
+          };
+          androidShell = p.mkShell {
+            packages = tools ++ android.packages;
+            shellHook = env "android";
+          };
           shell = p.mkShell { packages = tools ++ libs; shellHook = env "shell"; };
           package = target: p.stdenv.mkDerivation {
             name = if target == "pkg" then "sdl-min" else "sdl-min-${target}";
-            dontStrip = target == "windows";
+            dontStrip = builtins.elem target [ "windows" "android" "ios" "ios-sim" ];
             src = self;
-            nativeBuildInputs = tools;
+            nativeBuildInputs = tools ++ p.lib.optionals (target == "android") android.packages;
             buildInputs = libs;
             dontConfigure = true;
             buildPhase = ''
@@ -60,18 +74,27 @@
             '';
             installPhase = ''
               mkdir -p "$out"
-              cp -R app/. "$out/"
+              cp -R app/. "$out/${p.lib.optionalString (p.lib.hasPrefix "ios" target) "sdl-min.app"}"
             '';
           };
         };
     in {
-      devShells = each (system: { default = (setup system).shell; });
+      devShells = each (system: { default = (setup system).shell; } // nixpkgs.lib.optionalAttrs (androidEnabled system) {
+        android = (setup system).androidShell;
+      } // nixpkgs.lib.optionalAttrs (iosEnabled system) {
+        ios = (setup system).iosShell;
+      });
       packages = each (system: {
         coldeer = (setup system).package "pkg";
         web = (setup system).package "web";
         default = self.packages.${system}.coldeer;
       } // nixpkgs.lib.optionalAttrs nixpkgs.legacyPackages.${system}.stdenv.hostPlatform.isLinux {
         windows = (setup system).package "windows";
+      } // nixpkgs.lib.optionalAttrs (androidEnabled system) {
+        android = (setup system).package "android";
+      } // nixpkgs.lib.optionalAttrs (iosEnabled system) {
+        ios = (setup system).package "ios";
+        ios-sim = (setup system).package "ios-sim";
       });
     };
 }

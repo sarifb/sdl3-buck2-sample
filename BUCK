@@ -30,3 +30,6 @@ sample(name = "sdl-min", package = ":sdl-min-pkg")
 
 cross_sample(name = "sdl-min-web", platform = "web", shell = "web/index.html")
 cross_sample(name = "sdl-min-windows", platform = "windows")
+cross_sample(name = "sdl-min-ios", platform = "ios")
+cross_sample(name = "sdl-min-ios-sim", platform = "ios-sim")
+cross_sample(name = "sdl-min-android", platform = "android")

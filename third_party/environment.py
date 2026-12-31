@@ -9,7 +9,27 @@ env = {k: v for k, v in os.environ.items()
 env["PATH"] = ":".join(p for p in os.environ["PATH"].split(":") if p.startswith("/nix/store/"))
 pins = dict((name, [url, sha, sha1, int(size)]) for name, url, sha, sha1, size in
             (line.split() for line in Path("third_party/deps.txt").read_text().splitlines()))
+mobile = {}
+if os.getenv("SDL_IOS_SDK"):
+    for platform, sdk in [("ios", "SDL_IOS_SDK"), ("ios-sim", "SDL_SIM_SDK")]:
+        mobile[platform] = {
+            "IOS_RUNTIME": os.environ[sdk.replace("_SDK", "_RT")],
+            "SDKROOT": os.environ[sdk], "LLVM": os.environ["SDL_IOS_LLVM"],
+            "LD64": os.environ["SDL_IOS_LD"],
+            "CC": os.environ["SDL_IOS_BIN"] + "/clang",
+            "CXX": os.environ["SDL_IOS_BIN"] + "/clang++",
+        }
+if os.getenv("SDL_ANDROID_JAR"):
+    ndk = Path(os.environ["ANDROID_NDK_HOME"])
+    tools = next((ndk / "toolchains/llvm/prebuilt").glob("*/bin"))
+    compiler = str(tools / "aarch64-linux-android26-clang")
+    mobile["android"] = {
+        "CC": compiler, "CXX": compiler + "++", "NDK": str(ndk),
+        "JAVA_HOME": os.environ["JAVA_HOME"], "ANDROID_JAR": os.environ["SDL_ANDROID_JAR"],
+        "BUILD_TOOLS": os.environ["SDL_ANDROID_TOOLS"],
+    }
 Path(".buckconfig.local").write_text("[sdl]\n  env = " + json.dumps(env) +
+    "\n  mobile = " + json.dumps(mobile) +
     "\n  mingw = " + os.environ["SDL_MINGW"] +
     "\n  emscripten = " + os.environ["SDL_EMSCRIPTEN"] + "\n  cross_path = " + os.environ["SDL_CROSS_PATH"] +
     "\n  nix_paths = " + os.environ["SDL_NIX_PATHS"] +
