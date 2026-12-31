@@ -1,3 +1,4 @@
+load(":compdb.bzl", "CompileInfo")
 load("@prelude//:rules.bzl", "prebuilt_cxx_library")
 load("@coldeer//rules:providers.bzl", "ColdeerNixCandidates")
 load("@coldeer//rules:application.bzl", "Sdk", "compile_archive")
@@ -78,7 +79,13 @@ def _library(ctx):
     elif project == "freetype":
         flags.add("-DFT2_BUILD_LIBRARY", "-DFT_PUBLIC_FUNCTION_ATTRIBUTE=")
     lib = compile_archive(ctx, sdk, sources, flags)
-    return [DefaultInfo(default_output = lib), Headers(src = src), ColdeerNixCandidates(paths = SDL_NIX_PATHS, path_files = [])]
+    commands = [{"file": source, "arguments": cmd_args(sdk.env["CC"], sdk.flags, flags, "-c", source)} for source in sources]
+    return [
+        DefaultInfo(default_output = lib),
+        Headers(src = src),
+        CompileInfo(entries = commands),
+        ColdeerNixCandidates(paths = SDL_NIX_PATHS, path_files = []),
+    ]
 
 library = rule(impl = _library, attrs = {
     "project": attrs.string(),

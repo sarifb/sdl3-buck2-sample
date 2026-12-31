@@ -65,7 +65,7 @@
             ${p.rsync}/bin/rsync -rc --delete ${cell.source}/ .coldeer/cell/
           '';
           shell = withAndroid: withIos: p.mkShell {
-            packages = tools ++ libs ++ p.lib.optionals withAndroid android.packages;
+            packages = tools ++ [ p.llvmPackages.clang-tools ] ++ libs ++ p.lib.optionals withAndroid android.packages;
             shellHook = prepare + p.lib.optionalString withAndroid (android.env + ''
               export PATH="$SDL_ANDROID_TOOLS:$ANDROID_HOME/platform-tools:$PATH"
             '') + ''

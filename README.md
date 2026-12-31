@@ -41,6 +41,30 @@ Xcode and an installed iOS runtime. It prefers a booted simulator or boots
 an available iPhone. Pass `-- --device UDID` to select one. Physical iOS
 hardware requires a signed, provisioned device bundle.
 
+### Clangd and editor integration
+
+The development shell includes clangd. Set your editor's language server
+executable to `tools/sdl-clangd` when launching the editor from `nix develop`.
+The launcher regenerates `compile_commands.json` before starting clangd.
+Editors outside the shell can use `nix` with arguments
+`develop -c tools/sdl-clangd` from the repository root.
+
+To generate the database on demand or check a translation unit, run
+
+```sh
+nix develop
+buck2 run //:compdb
+clangd --check=src/main.cpp
+buck2 run //:compdb --target-platforms //platforms:wasm32 -c sample.mode=debug
+```
+
+The database includes application and third-party sources, generated headers,
+and target-specific system includes. Each invocation replaces the ignored
+root database. Regenerate after changing build settings, updating pins or
+cleaning Buck outputs. For automatic generation, set `SDL_COMPDB_PLATFORM`
+(e.g. `wasm32`) and `SDL_COMPDB_MODE` (e.g. `debug`) in the editor environment.
+Use the appropriate SDK shell for mobile targets.
+
 ### Build settings
 
 Buck2 defaults to release mode. Pass `-c sample.mode=debug` for symbols and

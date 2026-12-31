@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Keep stdin and stdout reserved for the editor's language server protocol.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+args=(run //:compdb -c "sample.mode=${SDL_COMPDB_MODE:-release}")
+if [[ -n ${SDL_COMPDB_PLATFORM:-} ]]; then
+  args+=(--target-platforms "//platforms:$SDL_COMPDB_PLATFORM")
+fi
+(cd "$root" && buck2 "${args[@]}" </dev/null >&2)
+exec clangd --compile-commands-dir="$root" "$@"

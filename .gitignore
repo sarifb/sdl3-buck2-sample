@@ -7,3 +7,6 @@ result
 .coldeer/
 result-web
 result-windows
+
+/compile_commands.json
+/.cache/clangd/

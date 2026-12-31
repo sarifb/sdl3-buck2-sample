@@ -1,3 +1,4 @@
+load(":compdb.bzl", "CompileInfo")
 load(":rules.bzl", "Headers")
 load("@coldeer//rules:application.bzl", "Sdk")
 load(":sdk.bzl", "MODE")
@@ -16,10 +17,10 @@ def _cross(ctx):
     packager = ctx.attrs.packager
 
     app = ctx.actions.declare_output("main.o")
-    cmd = cmd_args(env["CXX"], flags, "-std=c++20", "-c", main, "-o", app.as_output())
+    cmd = cmd_args(env["CXX"], flags, "-std=c++20", "-c", main)
     for src in srcs:
         cmd.add(cmd_args(src, format = "-I{}/include"))
-    ctx.actions.run(cmd, category = "cross_main", env = env)
+    ctx.actions.run(cmd_args(cmd, "-o", app.as_output()), category = "cross_main", env = env)
     linked = ctx.actions.declare_output("linked", dir = True)
     libraries = [dep[DefaultInfo].default_outputs[0] for dep in ctx.attrs.libraries]
     ctx.actions.run(cmd_args("python3", driver, "link", MODE, linked.as_output(), app, libraries), category = "cross_link", env = env)
@@ -36,7 +37,7 @@ def _cross(ctx):
         run.add(unsigned, packager[0])
     else:
         run.add(package)
-    return [DefaultInfo(default_output = package, sub_targets = stages), RunInfo(args = run)]
+    return [DefaultInfo(default_output = package, sub_targets = stages), RunInfo(args = run), CompileInfo(entries = [{"file": main, "arguments": cmd}])]
 
 _target = rule(impl = _cross, attrs = {
     "libraries": attrs.list(attrs.dep(providers = [Headers])),
