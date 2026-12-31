@@ -56,6 +56,8 @@ def _core(ctx, sdk, src, flags, sources):
     if target == "android":
         flags.add("-DGL_GLEXT_PROTOTYPES", "-DANDROID")
 
+Headers = provider(fields = ["src"])
+
 def _library(ctx):
     sdk = ctx.attrs.sdk[Sdk]
     src = ctx.attrs.src
@@ -82,7 +84,7 @@ def _library(ctx):
         objects.append(obj)
     lib = ctx.actions.declare_output("lib" + ctx.label.name + ".a")
     ctx.actions.run(cmd_args(sdk.env["AR"], "rcs", lib.as_output(), objects), env = sdk.env, category = "archive")
-    return [DefaultInfo(default_output = lib), ColdeerNixCandidates(paths = SDL_NIX_PATHS, path_files = [])]
+    return [DefaultInfo(default_output = lib), Headers(src = src), ColdeerNixCandidates(paths = SDL_NIX_PATHS, path_files = [])]
 
 library = rule(impl = _library, attrs = {
     "project": attrs.string(),
@@ -93,12 +95,6 @@ library = rule(impl = _library, attrs = {
     "flags": attrs.list(attrs.string(), default = []),
     "script": attrs.source(default = "//third_party:driver.py"),
 })
-
-def _sample(ctx):
-    tree = ctx.attrs.package[DefaultInfo].default_outputs[0]
-    return [DefaultInfo(default_output = tree), RunInfo(args = cmd_args(tree, format = "{}/bin/sdl-min"))]
-
-sample = rule(impl = _sample, attrs = {"package": attrs.dep()})
 
 def download(project):
     url, sha, sha1, size = PINS[project]

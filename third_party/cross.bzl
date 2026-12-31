@@ -1,16 +1,16 @@
-load("@prelude//:rules.bzl", "configured_alias")
+load(":rules.bzl", "Headers")
 load(":sdk.bzl", "MODE", "Sdk")
 
 def _cross(ctx):
     sdk = ctx.attrs.sdk[Sdk]
     platform = sdk.platform
     env, flags = sdk.env, sdk.flags
-    srcs = ctx.attrs.sources
+    srcs = [dep[Headers].src for dep in ctx.attrs.libraries]
     output_name = {"ios": "sdl-min.app", "ios-sim": "sdl-min.app", "web": "site"}.get(platform, platform)
     package = ctx.actions.declare_output(output_name, dir = True)
     main = ctx.attrs.main
     assets = ctx.attrs.assets
-    shell = srcs[0] if platform == "android" else (ctx.attrs.shell or "-")
+    shell = ctx.attrs.sdl if platform == "android" else (ctx.attrs.shell or "-")
     driver = ctx.attrs.driver
     packager = ctx.attrs.packager
 
@@ -23,12 +23,12 @@ def _cross(ctx):
         command = cmd_args("python3", packager[0], package.as_output(), shell, packager[1:])
     else:
         command = cmd_args("python3", driver, MODE, package.as_output(), shell)
-    ctx.actions.run(cmd_args(command, assets, "--", app, ctx.attrs.libraries), category = "cross_link", env = env, local_only = bool(packager))
+    ctx.actions.run(cmd_args(command, assets, "--", app, [dep[DefaultInfo].default_outputs[0] for dep in ctx.attrs.libraries]), category = "cross_link", env = env, local_only = bool(packager))
     return [DefaultInfo(default_output = package)]
 
 _target = rule(impl = _cross, attrs = {
-    "libraries": attrs.list(attrs.source()),
-    "sources": attrs.list(attrs.source()),
+    "libraries": attrs.list(attrs.dep(providers = [Headers])),
+    "sdl": attrs.source(),
     "main": attrs.source(),
     "assets": attrs.list(attrs.source()),
     "shell": attrs.option(attrs.source(), default = None),
@@ -37,15 +37,16 @@ _target = rule(impl = _cross, attrs = {
     "packager": attrs.list(attrs.source()),
 })
 
-def cross_sample(name, platform, shell = None):
-    configured_alias(name = name, actual = ":" + name + "-app", configured_actual = (":" + name + "-app", "//third_party:" + platform))
+def cross_sample(name, srcs, deps, assets, shell, android):
+    if len(srcs) != 1:
+        fail("The SDL sample requires one main source")
     _target(
-        name = name + "-app",
-        main = "src/main.cpp",
-        assets = ["src/gs_tiger.svg", "src/the_entertainer.ogg", "src/Inter-VariableFont.ttf"],
-        shell = shell,
+        name = name,
+        main = srcs[0],
+        assets = assets,
+        shell = select({"//third_party:target[web]": shell, "DEFAULT": None}),
         driver = "//third_party:cross.py",
-        packager = ["mobile/apk.py", "mobile/AndroidManifest.xml", "mobile/MainActivity.java"] if platform == "android" else [],
-        libraries = ["//third_party:" + dep + "_archive" for dep in ["sdl3_image", "sdl3_mixer", "sdl3_ttf", "freetype", "sdl3"]],
-        sources = ["//third_party:" + dep + "_src" for dep in ["SDL", "SDL_image", "SDL_mixer", "SDL_ttf"]],
+        packager = select({"//third_party:target[android]": android, "DEFAULT": []}),
+        libraries = [dep + "_archive" for dep in deps] + ["//third_party:freetype_archive"],
+        sdl = "//third_party:SDL_src",
     )
