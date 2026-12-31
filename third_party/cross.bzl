@@ -10,7 +10,7 @@ def _cross(ctx):
     package = ctx.actions.declare_output(output_name, dir = True)
     main = ctx.attrs.main
     assets = ctx.attrs.assets
-    shell = ctx.attrs.sdl if platform == "android" else (ctx.attrs.shell or "-")
+    shell = ctx.attrs.shell or "-"
     driver = ctx.attrs.driver
     packager = ctx.attrs.packager
 
@@ -19,12 +19,18 @@ def _cross(ctx):
     for src in srcs:
         cmd.add(cmd_args(src, format = "-I{}/include"))
     ctx.actions.run(cmd, category = "cross_main", env = env)
+    linked = ctx.actions.declare_output("linked", dir = True)
+    libraries = [dep[DefaultInfo].default_outputs[0] for dep in ctx.attrs.libraries]
+    ctx.actions.run(cmd_args("python3", driver, "link", MODE, linked.as_output(), app, libraries), category = "cross_link", env = env)
+    stages = {"linked": [DefaultInfo(default_output = linked)]}
     if packager:
-        command = cmd_args("python3", packager[0], package.as_output(), shell, packager[1:])
+        unsigned = ctx.actions.declare_output("unsigned", dir = True)
+        ctx.actions.run(cmd_args("python3", packager[0], "package", unsigned.as_output(), linked, ctx.attrs.sdl, packager[1:], assets), category = "apk_package", env = env)
+        stages["unsigned"] = [DefaultInfo(default_output = unsigned)]
+        ctx.actions.run(cmd_args("python3", packager[0], "sign", package.as_output(), unsigned), category = "apk_sign", env = env, local_only = True)
     else:
-        command = cmd_args("python3", driver, MODE, package.as_output(), shell)
-    ctx.actions.run(cmd_args(command, assets, "--", app, [dep[DefaultInfo].default_outputs[0] for dep in ctx.attrs.libraries]), category = "cross_link", env = env, local_only = bool(packager))
-    return [DefaultInfo(default_output = package)]
+        ctx.actions.run(cmd_args("python3", driver, "package", package.as_output(), linked, shell, assets), category = "bundle", env = env)
+    return [DefaultInfo(default_output = package, sub_targets = stages)]
 
 _target = rule(impl = _cross, attrs = {
     "libraries": attrs.list(attrs.dep(providers = [Headers])),

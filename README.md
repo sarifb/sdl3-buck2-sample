@@ -34,6 +34,20 @@ Disable optional codecs, native font extensions or SDL renderers with
 want to keep. This changes compile definitions. Nix still provides the desktop
 development libraries and the sample keeps its required SVG and Vorbis support.
 
+The root `BUCK` declares one application. Select a platform directly or use a
+convenience alias. For example, these commands build the web application and
+its linked JavaScript and Wasm before assets are packaged.
+
+```sh
+buck2 build //:sdl-min --target-platforms //platforms:wasm32
+buck2 build '//:sdl-min-web[linked]'
+```
+
+Other platform names are `windows-x86_64`, `android-arm64`, `ios-arm64`,
+`ios-sim-arm64`, and the matching host label (`macos-arm64`, `linux-arm64` or
+`linux-x86_64`). Cross targets expose `[linked]`. Android also exposes
+`//:sdl-min-android[unsigned]` for the aligned APK before debug signing.
+
 The shell generates an ignored `.coldeer/generated/sdk.bzl` with tool paths and
 archive metadata. Re-enter it after changing pins or the flake. Buck2
 downloads the four SDL archives directly. The Nix package prefetches them
@@ -152,7 +166,7 @@ buck2 build //:sdl-min-web --out build/site
 python3 -m http.server 8000 --bind 127.0.0.1 --directory build/site
 ```
 
-Keep `index.html`, `sample.js`, `sample.wasm` and `sample.data` together.
+Keep `index.html`, `assets.js`, `sample.js`, `sample.wasm` and `sample.data` together.
 The data file contains the font, SVG and Ogg audio. A static host must
 serve WebAssembly with the `application/wasm` MIME type.
 

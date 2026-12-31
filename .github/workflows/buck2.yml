@@ -39,7 +39,7 @@ jobs:
       - run: nix build .#web -L
       - name: Validate the WebAssembly site
         run: |
-          for file in index.html sample.js sample.data sample.wasm; do
+          for file in index.html assets.js sample.js sample.data sample.wasm; do
             test -s "result/$file"
           done
           node -e 'new WebAssembly.Module(require("fs").readFileSync("result/sample.wasm"))'
