@@ -99,18 +99,22 @@
           shell = shell useAndroid useIos;
           iosShell = shell useAndroid true;
           androidShell = shell true useIos;
-          package = target: p.stdenv.mkDerivation {
+          package = target:
+            let
+              isAndroid = p.lib.hasPrefix "android" target;
+              label = if target == "android-unsigned" then "android[unsigned]" else target;
+            in p.stdenv.mkDerivation {
             name = if target == "pkg" then "sdl-min" else "sdl-min-${target}";
-            dontStrip = builtins.elem target [ "windows" "android" "ios" "ios-sim" ];
+            dontStrip = isAndroid || builtins.elem target [ "windows" "ios" "ios-sim" ];
             src = self;
-            nativeBuildInputs = tools ++ p.lib.optionals (target == "android") android.packages;
+            nativeBuildInputs = tools ++ p.lib.optionals isAndroid android.packages;
             buildInputs = nativeLibs target;
             dontConfigure = true;
             buildPhase = ''
               export HOME="$TMPDIR"
               export SSL_CERT_FILE=${p.cacert}/etc/ssl/certs/ca-bundle.crt
               ${prepare}
-              buck2 build --config-file ${config target (target == "android") (p.lib.hasPrefix "ios" target)} //:sdl-min-${target} --out app
+              buck2 build --config-file ${config target isAndroid (p.lib.hasPrefix "ios" target)} '//:sdl-min-${label}' --out app
               buck2 kill
             '';
             installPhase = ''
@@ -133,6 +137,7 @@
         windows = (setup system).package "windows";
       } // nixpkgs.lib.optionalAttrs (androidEnabled system) {
         android = (setup system).package "android";
+        android-unsigned = (setup system).package "android-unsigned";
       } // nixpkgs.lib.optionalAttrs (iosEnabled system) {
         ios = (setup system).package "ios";
         ios-sim = (setup system).package "ios-sim";

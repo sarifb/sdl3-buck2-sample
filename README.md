@@ -205,6 +205,16 @@ I have tested the following:
 
 Note: UWP support was [removed from SDL3](https://github.com/libsdl-org/SDL/pull/10731) during its development. For historical reasons, you can get a working UWP sample via this commit: [df270da](https://github.com/Ravbug/sdl3-sample/tree/df270daa8d6d48426e128e50c73357dfdf89afbf)
 
+## Checking reproducibility
+
+Run `tools/check-reproducible.sh` from a clean checkout with Nix. It builds
+the desktop and web packages, then asks Nix to rebuild them offline and
+compare the outputs. Pass package names to narrow or extend the check.
+For example, on Linux use `tools/check-reproducible.sh coldeer windows`.
+The same license requirements as the Android build apply to
+`NIXPKGS_ACCEPT_ANDROID_SDK_LICENSE=1 tools/check-reproducible.sh android-unsigned`.
+The signed debug APK uses a fresh key and is excluded from comparisons.
+
 ## Updating SDL
 Edit `third_party/deps.txt`. Each row contains the project name, archive
 URL with full commit, SHA-256, SHA-1 and byte count. Buck2 uses the last
