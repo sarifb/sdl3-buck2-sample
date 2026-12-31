@@ -44,9 +44,17 @@ buck2 build --target-platforms //third_party:web //third_party:sdl3_archive
 
 The `//third_party:sdk` toolchain reads Nix store locations from the generated
 cell. Each cross application selects its platform through a configured alias.
-The mobile shells supply SDKs that require license acceptance or local Xcode.
-The add-ons use a reduced feature
-set for this sample, including SVG, PNG, Ogg Vorbis and TrueType.
+The default shell supports desktop and web builds together, plus Windows on
+Linux. With `--impure`, it also includes iOS when `SDL_XCODE_DEVELOPER_DIR`
+is set and Android when you opt in to the SDK license as described below.
+For example, on Apple Silicon you can build several targets in one invocation.
+
+```sh
+SDL_XCODE_DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
+  nix develop --impure -c buck2 build //:sdl-min //:sdl-min-web //:sdl-min-ios-sim
+```
+
+The add-ons use a reduced feature set for this sample, including SVG, PNG, Ogg Vorbis and TrueType.
 The executable needs the three assets alongside it.
 
 ### Android ARM64

@@ -8,7 +8,7 @@ from pathlib import Path
 env = {k: v for k, v in os.environ.items()
        if k.startswith(("NIX_CFLAGS", "NIX_LDFLAGS", "NIX_CC", "NIX_BINTOOLS", "NIX_HARDENING", "PKG_CONFIG", "MACOSX_DEPLOYMENT", "SDKROOT"))
        or k in ("CC", "CXX", "AR")}
-env["PATH"] = ":".join(p for p in os.environ["PATH"].split(":") if p.startswith("/nix/store/"))
+env["PATH"] = os.environ["SDL_NATIVE_PATH"]
 pins = dict((name, [url, sha, sha1, int(size)]) for name, url, sha, sha1, size in
             (line.split() for line in Path("third_party/deps.txt").read_text().splitlines()))
 mobile = {}
@@ -26,18 +26,20 @@ if os.getenv("SDL_ANDROID_JAR"):
     tools = next((ndk / "toolchains/llvm/prebuilt").glob("*/bin"))
     compiler = str(tools / "aarch64-linux-android26-clang")
     mobile["android"] = {
-        "CC": compiler, "CXX": compiler + "++", "NDK": str(ndk),
+        "CC": compiler, "CXX": compiler + "++",
         "JAVA_HOME": os.environ["JAVA_HOME"], "ANDROID_JAR": os.environ["SDL_ANDROID_JAR"],
         "BUILD_TOOLS": os.environ["SDL_ANDROID_TOOLS"],
     }
-# Keep the Nix inputs in the generated toolchain cell, separate from user config.
+
+
 def ttf_flags(flag):
-    if not os.getenv("PKG_CONFIG_PATH"):
+    if os.environ["SDL_NATIVE"] != "1":
         return []
     return shlex.split(subprocess.check_output(
         ["pkg-config", flag, "freetype2", "harfbuzz", "plutosvg"], text=True))
 
 
+# Keep the Nix inputs in the generated toolchain cell, separate from user config.
 settings = dict(TTF_CFLAGS=ttf_flags("--cflags"), TTF_LIBS=ttf_flags("--libs"),
                 NATIVE=env, MOBILE=mobile, MINGW=os.environ["SDL_MINGW"],
                 EM=os.environ["SDL_EMSCRIPTEN"], CROSS_PATH=os.environ["SDL_CROSS_PATH"],

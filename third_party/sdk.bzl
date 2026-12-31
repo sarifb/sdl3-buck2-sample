@@ -7,6 +7,7 @@ load("@nix_toolchain//:sdk.bzl", "NATIVE", _MOBILE = "MOBILE", _MINGW = "MINGW",
 NATIVE_ENV = dict(NATIVE, CC = CC, CXX = CXX, AR = AR)
 Sdk = provider(fields = ["platform", "env", "flags"])
 _TARGETS = ["web", "windows", "android", "ios", "ios-sim"]
+
 def _toolchain(ctx):
     if ctx.attrs.platform == "native":
         return [DefaultInfo(), Sdk(platform = "native", env = NATIVE_ENV, flags = [])]
@@ -21,10 +22,9 @@ def _toolchain(ctx):
     flags = []
     if platform in ["ios", "ios-sim", "android"]:
         if platform not in _MOBILE:
-            fail("Use nix develop --impure .#android or .#ios for mobile targets")
+            fail("Missing " + platform + " SDK. See README.md for the Nix shell options.")
         env = dict(_MOBILE[platform])
         env["MOBILE"] = platform
-        cc, cxx = env["CC"], env["CXX"]
         if platform == "android":
             env["PATH"] = env["JAVA_HOME"] + "/bin:" + env["BUILD_TOOLS"] + ":" + _PATH
             flags = ["-fPIC"]

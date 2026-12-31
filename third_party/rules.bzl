@@ -1,11 +1,11 @@
 load("@prelude//:rules.bzl", "prebuilt_cxx_library")
 load("@coldeer//rules:providers.bzl", "ColdeerNixCandidates")
-load(":sdk.bzl", "NATIVE_ENV", "Sdk")
-load("@nix_toolchain//:sdk.bzl", "PINS", "TTF_CFLAGS", "TTF_LIBS", _CACHE = "CACHE", _LIBS = "LIB_PATHS")
+load(":sdk.bzl", "Sdk")
+load("@nix_toolchain//:sdk.bzl", "NATIVE", "PINS", "TTF_CFLAGS", "TTF_LIBS", _CACHE = "CACHE", _LIBS = "LIB_PATHS")
 
 load(":profiles.bzl", "FEATURES", "PROTOCOLS", "SOURCES", "entries")
 
-_ENV = NATIVE_ENV
+_EXTRACT_ENV = {"PATH": NATIVE["PATH"]}
 SDL_NIX_PATHS = _LIBS
 
 def _archive(ctx):
@@ -15,7 +15,7 @@ def _archive(ctx):
         tar = cache + "/" + ctx.attrs.project + ".tar.gz"
     else:
         tar = ctx.actions.download_file("source.tar.gz", ctx.attrs.url, sha256 = ctx.attrs.sha, sha1 = ctx.attrs.sha1, size_bytes = ctx.attrs.size)
-    ctx.actions.run(cmd_args("python3", ctx.attrs.script, "extract", tar, ctx.attrs.sha, out.as_output()), env = _ENV, category = "extract")
+    ctx.actions.run(cmd_args("python3", ctx.attrs.script, "extract", tar, ctx.attrs.sha, out.as_output()), env = _EXTRACT_ENV, category = "extract")
     return [DefaultInfo(default_output = out)]
 
 archive = rule(impl = _archive, attrs = {
