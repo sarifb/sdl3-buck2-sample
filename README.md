@@ -24,7 +24,7 @@ buck2 build //:sdl-min --show-output
 buck2 run //:sdl-min
 ```
 
-The shell generates an ignored `.buckconfig.local` with tool paths and
+The shell generates an ignored `.coldeer/generated/sdk.bzl` with tool paths and
 archive metadata. Re-enter it after changing pins or the flake. Buck2
 downloads the four SDL archives directly. The Nix package prefetches them
 as fixed-output derivations so compilation can run offline.

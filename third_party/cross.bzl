@@ -1,36 +1,11 @@
-"""Compile cross targets with SDKs supplied by their Nix development shells."""
-_MOBILE = json.decode(read_config("sdl", "mobile"))
-_MINGW = read_config("sdl", "mingw")
-_EM = read_config("sdl", "emscripten")
-_PATH = read_config("sdl", "cross_path")
+load("@prelude//:rules.bzl", "configured_alias")
+load(":sdk.bzl", "Sdk")
 
 def _cross(ctx):
-    windows = ctx.attrs.platform == "windows"
-    if windows and not _MINGW:
-        fail("The Windows cross-compiler requires a Linux host. Enter nix develop on Linux.")
-    prefix = "x86_64-w64-mingw32-" if windows else "em"
-    cc = prefix + ("clang" if windows else "cc")
-    cxx = prefix + ("clang++" if windows else "++")
-    env = {"PATH": (_MINGW if windows else _EM) + "/bin:" + _PATH}
-    platform = ctx.attrs.platform
-    flags = []
-    if platform in ["ios", "ios-sim", "android"]:
-        if platform not in _MOBILE:
-            fail("Use nix develop --impure .#android or .#ios for mobile targets")
-        env = dict(_MOBILE[platform])
-        env["MOBILE"] = platform
-        cc, cxx = env["CC"], env["CXX"]
-        if platform == "android":
-            env["PATH"] = env["JAVA_HOME"] + "/bin:" + env["BUILD_TOOLS"] + ":" + _PATH + ":/usr/bin:/bin"
-            flags = ["-fPIC"]
-        else:
-            env["PATH"] = env["LLVM"] + ":" + _PATH + ":/usr/bin:/bin"
-            env["TRIPLE"] = "arm64-apple-ios15.0" + ("-simulator" if platform == "ios-sim" else "")
-            flags = ["-target", env["TRIPLE"], "-isysroot", env["SDKROOT"]]
-    elif windows:
-        env.update({"CC": cc, "CXX": cxx, "RC": prefix + "windres"})
-    else:
-        env.update({"EM_CACHE": _EM + "/share/emscripten/cache", "EMCC_CORES": "2"})
+    sdk = ctx.attrs.sdk[Sdk]
+    platform = sdk.platform
+    env, flags = sdk.env, sdk.flags
+    cc, cxx = env["CC"], env["CXX"]
     srcs = ctx.attrs.sources
     cfg = ctx.actions.declare_output("config", dir = True)
     manifest = ctx.actions.declare_output("units.json")
@@ -70,15 +45,15 @@ _target = rule(impl = _cross, attrs = {
     "main": attrs.source(),
     "assets": attrs.list(attrs.source()),
     "shell": attrs.option(attrs.source(), default = None),
-    "platform": attrs.enum(["web", "windows", "android", "ios", "ios-sim"]),
+    "sdk": attrs.toolchain_dep(default = "//third_party:sdk"),
     "driver": attrs.source(),
     "packager": attrs.list(attrs.source()),
 })
 
 def cross_sample(name, platform, shell = None):
+    configured_alias(name = name, actual = ":" + name + "-app", configured_actual = (":" + name + "-app", "//third_party:" + platform))
     _target(
-        name = name,
-        platform = platform,
+        name = name + "-app",
         main = "src/main.cpp",
         assets = ["src/gs_tiger.svg", "src/the_entertainer.ogg", "src/Inter-VariableFont.ttf"],
         shell = shell,

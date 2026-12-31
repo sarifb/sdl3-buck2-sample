@@ -1,5 +1,7 @@
+load(":sdk.bzl", "sdks")
 load(":rules.bzl", "download", "sdl_library", "source")
 
+sdks()
 download("freetype")
 sdl_library("sdl3", "SDL")
 sdl_library("sdl3_image", "SDL_image", ["-DSDL_IMAGE_USE_COMMON_BACKEND", "-DLOAD_SVG", "-DLOAD_PNG"])

@@ -1,10 +1,10 @@
 load("@prelude//:rules.bzl", "prebuilt_cxx_library")
 load("@coldeer//rules:providers.bzl", "ColdeerNixCandidates")
-load("@nix_toolchain//:defs.bzl", "AR", "CC", "CXX")
+load(":sdk.bzl", "NATIVE_ENV")
+load("@nix_toolchain//:sdk.bzl", "PINS", _CACHE = "CACHE", _LIBS = "LIB_PATHS")
 
-_ENV = dict(json.decode(read_config("sdl", "env")), CC = CC, CXX = CXX, AR = AR)
-_CACHE = read_config("sdl", "cache")
-SDL_NIX_PATHS = json.decode(read_config("sdl", "nix_paths"))
+_ENV = NATIVE_ENV
+SDL_NIX_PATHS = _LIBS
 
 def _archive(ctx):
     out = ctx.actions.declare_output("sources", dir = True)
@@ -59,7 +59,7 @@ def _sample(ctx):
 sample = rule(impl = _sample, attrs = {"package": attrs.dep()})
 
 def download(project):
-    url, sha, sha1, size = json.decode(read_config("sdl", "pins"))[project]
+    url, sha, sha1, size = PINS[project]
     archive(name = project + "_src", url = url, sha = sha, sha1 = sha1, size = size, project = project, visibility = ["PUBLIC"])
 
 def sdl_library(name, project, flags = []):

@@ -28,9 +28,10 @@ if os.getenv("SDL_ANDROID_JAR"):
         "JAVA_HOME": os.environ["JAVA_HOME"], "ANDROID_JAR": os.environ["SDL_ANDROID_JAR"],
         "BUILD_TOOLS": os.environ["SDL_ANDROID_TOOLS"],
     }
-Path(".buckconfig.local").write_text("[sdl]\n  env = " + json.dumps(env) +
-    "\n  mobile = " + json.dumps(mobile) +
-    "\n  mingw = " + os.environ["SDL_MINGW"] +
-    "\n  emscripten = " + os.environ["SDL_EMSCRIPTEN"] + "\n  cross_path = " + os.environ["SDL_CROSS_PATH"] +
-    "\n  nix_paths = " + os.environ["SDL_NIX_PATHS"] +
-    "\n  pins = " + json.dumps(pins) + "\n  cache = " + os.getenv("SDL_CACHE", "") + "\n")
+# Keep the Nix inputs in the generated toolchain cell, separate from user config.
+settings = dict(NATIVE=env, MOBILE=mobile, MINGW=os.environ["SDL_MINGW"],
+                EM=os.environ["SDL_EMSCRIPTEN"], CROSS_PATH=os.environ["SDL_CROSS_PATH"],
+                LIB_PATHS=json.loads(os.environ["SDL_NIX_PATHS"]), PINS=pins,
+                CACHE=os.getenv("SDL_CACHE", ""))
+Path(".coldeer/generated/sdk.bzl").write_text(
+    "".join(f"{key} = {json.dumps(value, sort_keys=True)}\n" for key, value in settings.items()))

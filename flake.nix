@@ -40,7 +40,7 @@
             cp -f ${cell.toolchain}/defs.bzl .coldeer/generated/
             export SDL_EMSCRIPTEN=${if target == "web" || target == "shell" then p.emscripten else ""}
             export SDL_MINGW=${if linux && (target == "windows" || target == "shell") then import ./nix/llvm-mingw.nix { pkgs = p; } else ""}
-            export SDL_CROSS_PATH=${p.lib.makeBinPath (with p; [ python3 cmake ninja coreutils nodejs bash gnugrep gnused ])}
+            export SDL_CROSS_PATH=${p.lib.makeBinPath (with p; [ python3 cmake ninja coreutils nodejs bash gnugrep gnused findutils gawk which file unzip ])}
             export CMAKE_PREFIX_PATH=${p.lib.optionalString linux (p.lib.concatMapStringsSep ":" (lib: "${p.lib.getDev lib}:${p.lib.getLib lib}") libs)}
             export SDL_NIX_PATHS='${builtins.toJSON (map (lib: "${p.lib.getLib lib}") libs)}'
             export CC=${p.llvmPackages.clang}/bin/clang CXX=${p.llvmPackages.clang}/bin/clang++
