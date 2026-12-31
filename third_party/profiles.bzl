@@ -377,6 +377,7 @@ SOURCES = {
         "src/base/ftpfr.c",
         "src/base/ftstroke.c",
         "src/base/ftsynth.c",
+        "src/base/ftsystem.c",
         "src/base/fttype1.c",
         "src/base/ftwinfnt.c",
         "src/bdf/bdf.c",
@@ -400,7 +401,6 @@ SOURCES = {
         "src/type1/type1.c",
         "src/type42/type42.c",
         "src/winfonts/winfnt.c",
-        "src/base/ftsystem.c",
     ],
     "ios": [
         "src/dialog/dummy/SDL_dummydialog.c",

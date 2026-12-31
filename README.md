@@ -216,16 +216,42 @@ The same license requirements as the Android build apply to
 The signed debug APK uses a fresh key and is excluded from comparisons.
 
 ## Updating SDL
-Edit `third_party/deps.txt`. Each row contains the project name, archive
-URL with full commit, SHA-256, SHA-1 and byte count. Buck2 uses the last
-two fields for download metadata. Verify the upstream revision and compute
-all fields from the same archive. Check the upstream CMake source lists,
-feature flags and nested dependency revisions when updating. Update the
-matching `SOURCES`, `FEATURES` and Wayland protocol lists in
-`third_party/profiles.bzl`. Keys group platforms that share entries. The
-iOS simulator shares the iOS profile and uses a separate SDK and target triple.
-Check framework and system library flags in `rules.bzl` and `cross.py`. Rebuild both
-paths in clean output directories.
+Run the maintenance scripts in `nix develop`. By default they print a diff and
+exit nonzero on drift. Review the diff before repeating a command with
+`--write`.
+
+```sh
+python3 tools/update-profiles.py --pin SDL_image "$revision"
+tools/check-profiles.sh
+```
+
+Set `revision` to a verified 40-character upstream commit. The pin command
+downloads that archive and computes SHA-256, SHA-1 and byte count from the
+same bytes. Re-enter the shell after writing a pin so Buck2 sees the change.
+The profile check builds the pinned source targets, compares the add-ons'
+CMake source lists, refreshes the Wayland protocol names and checks that
+every selected SDL core file exists.
+
+To refresh core selection, configure the pinned SDL source separately with
+CMake and Ninja for the desired platform. Enable `SDL_STATIC` and
+`CMAKE_EXPORT_COMPILE_COMMANDS`, disable `SDL_SHARED` and precompiled headers,
+and use the target SDK and intended backends. Pass the directory containing
+`compile_commands.json` and the generated configuration header. For example,
+
+```sh
+python3 tools/update-profiles.py --build macos build/sdl-probe
+```
+
+Supported profile names are `macos`, `linux` (ARM64 baseline), `windows`, `ios`,
+`android`, `web` and `freetype`. The iOS simulator shares the device profile.
+Use a separate FreeType compile database for `freetype`. The script retains
+the portable FreeType system backend. It updates only the requested profiles
+and groups shared entries in `third_party/profiles.bzl`.
+
+Review nested pins, non-boolean definitions, framework and system library
+flags separately in `third_party/rules.bzl` and `third_party/cross.py`.
+CMake is used only for this optional maintenance workflow and the separate
+CMake build.
 
 ## Reporting issues
 Is something not working? Create an Issue or send a Pull Request on this repository!

@@ -12,6 +12,9 @@ jobs:
       - uses: cachix/install-nix-action@v31
       - run: nix build -L .#coldeer
       - run: nix develop -c buck2 build //:sdl-min
+      - name: Check pinned upstream source lists
+        if: matrix.os == 'ubuntu-latest'
+        run: nix develop -c tools/check-profiles.sh
       - name: Compare a fresh offline build
         run: nix build --offline --rebuild --no-link .#coldeer
       - name: Import the Buck2 package and check both installations
