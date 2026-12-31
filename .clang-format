@@ -1,0 +1,6 @@
+BasedOnStyle: Google
+ColumnLimit: 80
+IndentWidth: 2
+ContinuationIndentWidth: 2
+AccessModifierOffset: -2
+ConstructorInitializerIndentWidth: 2
