@@ -1,6 +1,7 @@
 load("@prelude//:rules.bzl", "prebuilt_cxx_library")
 load("@coldeer//rules:providers.bzl", "ColdeerNixCandidates")
-load(":sdk.bzl", "Sdk", "enabled")
+load("@coldeer//rules:application.bzl", "Sdk", "compile_archive")
+load(":sdk.bzl", "enabled")
 load("@nix_toolchain//:sdk.bzl", "NATIVE", "PINS", "TTF_CFLAGS", "TTF_LIBS", _CACHE = "CACHE", _LIBS = "LIB_PATHS")
 
 load(":profiles.bzl", "FEATURES", "PROTOCOLS", "SOURCES", "entries")
@@ -64,7 +65,7 @@ def _library(ctx):
     project = ctx.attrs.project
     profile = _profile(sdk) if project == "SDL" else project
     sources = [src.project(path) for path in entries(SOURCES, profile)]
-    flags = cmd_args(sdk.flags, ctx.attrs.flags, cmd_args(src, format = "-I{}/include"), cmd_args(src, format = "-I{}/src"))
+    flags = cmd_args(ctx.attrs.flags, cmd_args(src, format = "-I{}/include"), cmd_args(src, format = "-I{}/src"))
     if ctx.attrs.core:
         flags.add(cmd_args(ctx.attrs.core, format = "-I{}/include"))
     if project == "SDL":
@@ -76,14 +77,7 @@ def _library(ctx):
             flags.add(cmd_args(ctx.attrs.ft, format = "-I{}/include"))
     elif project == "freetype":
         flags.add("-DFT2_BUILD_LIBRARY", "-DFT_PUBLIC_FUNCTION_ATTRIBUTE=")
-    objects = []
-    for i, source in enumerate(sources):
-        obj = ctx.actions.declare_output(str(i) + ".o")
-        args = cmd_args(sdk.env["CC"], flags, "-c", source, "-o", obj.as_output())
-        ctx.actions.run(args, category = "compile", identifier = str(i), env = sdk.env)
-        objects.append(obj)
-    lib = ctx.actions.declare_output("lib" + ctx.label.name + ".a")
-    ctx.actions.run(cmd_args(sdk.env["AR"], "rcs", lib.as_output(), objects), env = sdk.env, category = "archive")
+    lib = compile_archive(ctx, sdk, sources, flags)
     return [DefaultInfo(default_output = lib), Headers(src = src), ColdeerNixCandidates(paths = SDL_NIX_PATHS, path_files = [])]
 
 library = rule(impl = _library, attrs = {

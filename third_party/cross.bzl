@@ -1,5 +1,6 @@
 load(":rules.bzl", "Headers")
-load(":sdk.bzl", "MODE", "Sdk")
+load("@coldeer//rules:application.bzl", "Sdk")
+load(":sdk.bzl", "MODE")
 
 def _cross(ctx):
     sdk = ctx.attrs.sdk[Sdk]

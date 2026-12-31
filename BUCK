@@ -1,4 +1,4 @@
-load("//third_party:application.bzl", "application")
+load("@coldeer//rules:application.bzl", "application")
 load("//third_party:cross.bzl", "cross_sample")
 load("//third_party:sdk.bzl", "MODE", "mode_flags")
 

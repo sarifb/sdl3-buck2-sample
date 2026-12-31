@@ -12,9 +12,18 @@
           linux = p.stdenv.hostPlatform.isLinux;
           iosEnv = import ./nix/ios.nix { pkgs = p; };
           android = import ./nix/android.nix { inherit nixpkgs system; };
-          cell = if coldeer ? lib.mkBuck2Cell
+          upstream = if coldeer ? lib.mkBuck2Cell
             then coldeer.lib.mkBuck2Cell { pkgs = p; }
             else import ./nix/legacy-coldeer.nix { inherit p coldeer; };
+          # Compatibility with the published Coldeer pin until it includes application.bzl.
+          cell = upstream // {
+            source = if builtins.pathExists (coldeer + "/rules/application.bzl") then upstream.source
+              else p.runCommand "coldeer-compat" {} ''
+                cp -R ${upstream.source} "$out"
+                chmod u+w "$out/rules"
+                cp ${./nix/application.bzl} "$out/rules/application.bzl"
+              '';
+          };
           pins = builtins.filter (s: s != "") (p.lib.splitString "\n" (builtins.readFile ./third_party/deps.txt));
           archives = cross: p.linkFarm "sdl-archives" (map (line:
             let fields = p.lib.splitString " " line;
