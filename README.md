@@ -52,6 +52,21 @@ Xcode and an installed iOS runtime. It prefers a booted simulator or boots
 an available iPhone. Pass `-- --device UDID` to select one. Physical iOS
 hardware requires a signed, provisioned device bundle.
 
+### C++ formatting and linting
+
+```sh
+nix develop
+buck2 run //:fmt
+buck2 run //:lint
+```
+
+`fmt` applies `.clang-format` in place to C++ sources and headers under
+`src/`. `lint` runs clang-tidy on the application with the checks in
+`.clang-tidy` and fails on warnings. It generates a temporary compilation
+database, leaving your editor's database unchanged. To lint a cross build,
+use the appropriate SDK shell and pass a platform, for example
+`buck2 run //:lint --target-platforms //platforms:wasm32`.
+
 ### Clangd and editor integration
 
 The development shell includes clangd. Set your editor's language server

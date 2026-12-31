@@ -1,3 +1,4 @@
+load("//third_party:cpp_tools.bzl", "cpp_format", "cpp_lint")
 load("//third_party:compdb.bzl", "compilation_database")
 load("@coldeer//rules:application.bzl", "application")
 load("//third_party:cross.bzl", "cross_sample")
@@ -30,3 +31,10 @@ application(
 )
 
 compilation_database(name = "compdb", app = "sdl-min", deps = _DEPS)
+
+cpp_format(
+    name = "fmt",
+    srcs = glob(["src/**/*." + ext for ext in ["cc", "cpp", "cxx", "h", "hh", "hpp", "hxx"]]),
+)
+
+cpp_lint(name = "lint", database = ":compdb")

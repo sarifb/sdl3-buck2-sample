@@ -1,0 +1,4 @@
+Checks: '-*,clang-analyzer-*,bugprone-*,performance-*,portability-*'
+WarningsAsErrors: '*'
+HeaderFilterRegex: '(^|/)src/'
+ExcludeHeaderFilterRegex: '(^|/)buck-out/'

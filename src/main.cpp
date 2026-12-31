@@ -6,6 +6,7 @@
 #include <SDL3_mixer/SDL_mixer.h>
 #include <SDL3_ttf/SDL_ttf.h>
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <string_view>
@@ -173,10 +174,13 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
   auto* app = (AppContext*)appstate;
 
   // draw a color
-  auto time = SDL_GetTicks() / 1000.f;
-  auto red = (std::sin(time) + 1) / 2.0 * 255;
-  auto green = (std::sin(time / 2) + 1) / 2.0 * 255;
-  auto blue = (std::sin(time) * 2 + 1) / 2.0 * 255;
+  const double time = static_cast<double>(SDL_GetTicks()) / 1000.0;
+  const auto channel = [](double wave) {
+    return static_cast<Uint8>(std::clamp((wave + 1.0) * 127.5, 0.0, 255.0));
+  };
+  const auto red = channel(std::sin(time));
+  const auto green = channel(std::sin(time / 2));
+  const auto blue = channel(std::sin(time) * 2);
 
   SDL_SetRenderDrawColor(app->renderer, red, green, blue, SDL_ALPHA_OPAQUE);
   SDL_RenderClear(app->renderer);
