@@ -42,27 +42,56 @@
             libGL libglvnd alsa-lib libpulseaudio libxkbcommon wayland wayland-protocols
           ];
           nativeLibs = target: p.lib.optionals (target == "pkg" || target == "shell") libs;
-          env = target: withAndroid: withIos: ''
+          config = target: withAndroid: withIos: p.runCommand "sdl-buckconfig" {
+            nativeBuildInputs = tools;
+            buildInputs = nativeLibs target;
+          } ''
             unset SDL_IOS_SDK SDL_ANDROID_JAR
             ${p.lib.optionalString withAndroid android.env}
             ${p.lib.optionalString withIos iosEnv}
             export SDL_NATIVE=${if target == "pkg" || target == "shell" then "1" else "0"}
             export SDL_NATIVE_PATH=${p.lib.makeBinPath tools}
-            mkdir -p .coldeer/cell .coldeer/generated
-            ${p.rsync}/bin/rsync -rc --delete ${cell.source}/ .coldeer/cell/
-            cp -f ${cell.toolchain}/defs.bzl .coldeer/generated/
             export SDL_EMSCRIPTEN=${if target == "web" || target == "shell" then p.emscripten else ""}
             export SDL_MINGW=${if linux && (target == "windows" || target == "shell") then import ./nix/llvm-mingw.nix { pkgs = p; } else ""}
             export SDL_CROSS_PATH=${p.lib.makeBinPath (with p; [ python3 coreutils nodejs bash gnugrep gnused findutils gawk which file unzip ])}
             export SDL_NIX_PATHS='${builtins.toJSON (map (lib: "${p.lib.getLib lib}") (nativeLibs target))}'
             export CC=${p.llvmPackages.clang}/bin/clang CXX=${p.llvmPackages.clang}/bin/clang++
             export AR=${p.llvmPackages.bintools}/bin/ar
-            export PATH=${p.lib.makeBinPath tools}:$PATH
-            python3 third_party/environment.py
+            export SDL_CACHE=${if target == "shell" then "" else archives (target != "pkg")}
+            python3 ${./third_party/environment.py} ${./third_party/deps.txt} ${cell.toolchain}/defs.bzl "$out"
+          '';
+          prepare = ''
+            mkdir -p .coldeer/cell
+            ${p.rsync}/bin/rsync -rc --delete ${cell.source}/ .coldeer/cell/
           '';
           shell = withAndroid: withIos: p.mkShell {
             packages = tools ++ libs ++ p.lib.optionals withAndroid android.packages;
-            shellHook = env "shell" withAndroid withIos;
+            shellHook = prepare + ''
+              export PATH=${p.writeShellScriptBin "buck2" ''
+                config=${config "shell" withAndroid withIos}
+                real=${p.buck2}/bin/buck2
+                args=()
+                while (( $# )); do
+                  arg=$1
+                  args+=("$arg")
+                  shift
+                  case "$arg" in
+                    --isolation-dir|--oncall|--config-file)
+                      if (( $# )); then args+=("$1"); shift; fi ;;
+                    audit)
+                      if (( $# )); then
+                        args+=("$1"); shift
+                        exec "$real" "''${args[@]}" --config-file "$config" "$@"
+                      fi ;;
+                    build|run|test|install|targets|ctargets|uquery|query|cquery|aquery|bxl)
+                      exec "$real" "''${args[@]}" --config-file "$config" "$@" ;;
+                    -*) ;;
+                    *) break ;;
+                  esac
+                done
+                exec "$real" "''${args[@]}" "$@"
+              ''}/bin:$PATH
+            '';
           };
           useAndroid = androidEnabled system;
           useIos = iosEnabled system && builtins.getEnv "SDL_XCODE_DEVELOPER_DIR" != "";
@@ -78,10 +107,10 @@
             buildInputs = nativeLibs target;
             dontConfigure = true;
             buildPhase = ''
-              export HOME="$TMPDIR" SDL_CACHE=${archives (target != "pkg")}
+              export HOME="$TMPDIR"
               export SSL_CERT_FILE=${p.cacert}/etc/ssl/certs/ca-bundle.crt
-              ${env target (target == "android") (p.lib.hasPrefix "ios" target)}
-              buck2 build //:sdl-min-${target} --out app
+              ${prepare}
+              buck2 build --config-file ${config target (target == "android") (p.lib.hasPrefix "ios" target)} //:sdl-min-${target} --out app
               buck2 kill
             '';
             installPhase = ''

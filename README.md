@@ -48,8 +48,8 @@ Other platform names are `windows-x86_64`, `android-arm64`, `ios-arm64`,
 `linux-x86_64`). Cross targets expose `[linked]`. Android also exposes
 `//:sdl-min-android[unsigned]` for the aligned APK before debug signing.
 
-The shell generates an ignored `.coldeer/generated/sdk.bzl` with tool paths and
-archive metadata. Re-enter it after changing pins or the flake. Buck2
+Nix builds a read-only Buck configuration with tool paths and archive
+metadata. The shell's `buck2` wrapper supplies it through `--config-file`. Re-enter it after changing pins or the flake. Buck2
 downloads the four SDL archives directly. The Nix package prefetches them
 as fixed-output derivations so compilation can run offline.
 
@@ -245,8 +245,8 @@ nix-store -q --references "$package"
 "$package/bin/sdl-min"
 ```
 
-The flake pins Coldeer and materializes its Buck2 sources and generated
-toolchain definitions under the ignored `.coldeer/` directory. The C++
+The flake pins Coldeer and materializes its Buck2 sources under the ignored
+`.coldeer/cell` directory. SDK and compiler settings stay in the Nix store. The C++
 binary uses Coldeer's toolchain. SDL's archive rules expose Nix library
 candidates so Coldeer can retain the runtime dependencies it finds.
 The import requires access to the local Nix daemon.
@@ -259,4 +259,7 @@ nix develop --override-input coldeer "git+file://$(cd ../coldeer-repo && pwd)"
 
 Re-enter the shell after editing Coldeer. The override uses its
 `lib.mkBuck2Cell` export when available. The pinned release uses
-`nix/legacy-coldeer.nix` until that export is published.
+`nix/legacy-coldeer.nix` until that export is published. For revisions
+without `rules/application.bzl`, the flake supplies the compatibility copy
+from `nix/application.bzl`. Remove it when updating the pin to a release
+that contains the application rules.

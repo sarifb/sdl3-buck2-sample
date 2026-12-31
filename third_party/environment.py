@@ -1,4 +1,6 @@
 """Expose only Nix tool paths and compiler settings to Buck actions."""
+import ast
+import sys
 import json
 import os
 import shlex
@@ -10,7 +12,7 @@ env = {k: v for k, v in os.environ.items()
        or k in ("CC", "CXX", "AR")}
 env["PATH"] = os.environ["SDL_NATIVE_PATH"]
 pins = dict((name, [url, sha, sha1, int(size)]) for name, url, sha, sha1, size in
-            (line.split() for line in Path("third_party/deps.txt").read_text().splitlines()))
+            (line.split() for line in Path(sys.argv[1]).read_text().splitlines()))
 mobile = {}
 if os.getenv("SDL_IOS_SDK"):
     for platform, sdk in [("ios", "SDL_IOS_SDK"), ("ios-sim", "SDL_SIM_SDK")]:
@@ -39,11 +41,14 @@ def ttf_flags(flag):
         ["pkg-config", flag, "freetype2", "harfbuzz", "plutosvg"], text=True))
 
 
-# Keep the Nix inputs in the generated toolchain cell, separate from user config.
 settings = dict(TTF_CFLAGS=ttf_flags("--cflags"), TTF_LIBS=ttf_flags("--libs"),
                 NATIVE=env, MOBILE=mobile, MINGW=os.environ["SDL_MINGW"],
                 EM=os.environ["SDL_EMSCRIPTEN"], CROSS_PATH=os.environ["SDL_CROSS_PATH"],
                 LIB_PATHS=json.loads(os.environ["SDL_NIX_PATHS"]), PINS=pins,
                 CACHE=os.getenv("SDL_CACHE", ""))
-Path(".coldeer/generated/sdk.bzl").write_text(
-    "".join(f"{key} = {json.dumps(value, sort_keys=True)}\n" for key, value in settings.items()))
+# Coldeer exports literal assignments. Never evaluate code from a toolchain.
+for node in ast.parse(Path(sys.argv[2]).read_text()).body:
+    if not isinstance(node, ast.Assign) or len(node.targets) != 1:
+        raise ValueError("Expected a literal assignment in Coldeer toolchain definitions")
+    settings[node.targets[0].id] = ast.literal_eval(node.value)
+Path(sys.argv[3]).write_text("[sample]\nsdk = " + json.dumps(settings, sort_keys=True) + "\n")

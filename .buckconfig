@@ -4,7 +4,7 @@
   root = .coldeer/cell
   prelude = prelude
   toolchains = .coldeer/cell/toolchains
-  nix_toolchain = .coldeer/generated
+  nix_toolchain = nix/toolchain
   none = none
 
 [cell_aliases]
