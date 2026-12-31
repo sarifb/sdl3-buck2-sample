@@ -43,3 +43,24 @@ jobs:
             test -s "result/$file"
           done
           node -e 'new WebAssembly.Module(require("fs").readFileSync("result/sample.wasm"))'
+
+  windows-cross:
+    name: Linux x86_64 to Windows x86_64
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - run: |
+          test "$(uname -m)" = x86_64
+          nix build .#windows -L
+      - name: Check Windows executable and assets
+        run: |
+          file result/sdl-min.exe | grep -F 'PE32+ executable (GUI) x86-64'
+          objdump -p result/sdl-min.exe > headers.txt
+          grep 'DLL Name:' headers.txt
+          if grep -Ei 'DLL Name: .*(SDL3|libc\+\+|libunwind|libgcc|libwinpthread|freetype)' headers.txt; then
+            exit 1
+          fi
+          for file in Inter-VariableFont.ttf gs_tiger.svg the_entertainer.ogg; do
+            cmp "src/$file" "result/$file"
+          done

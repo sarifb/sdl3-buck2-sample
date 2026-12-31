@@ -37,6 +37,28 @@ generated headers and framework flags. The add-ons use a reduced feature
 set for this sample, including SVG, PNG, Ogg Vorbis and TrueType.
 The executable needs the three assets alongside it.
 
+### Windows x86_64 from Linux
+
+On x86_64 Linux, cross-compile the Windows GUI application with the
+pinned LLVM-MinGW toolchain. ARM64 Linux hosts can build the same target.
+
+```sh
+nix build .#windows --out-link result-windows
+```
+
+For incremental development from the repository root:
+
+```sh
+nix develop
+buck2 build //:sdl-min-windows --out build/windows
+```
+
+Copy the contents of either output directory to Windows 10 or 11 x64.
+Keep `Inter-VariableFont.ttf`, `gs_tiger.svg` and `the_entertainer.ogg`
+beside `sdl-min.exe`, then double-click the executable. SDL, FreeType
+and the C++ runtime are linked statically. Windows provides the system
+DLLs and Universal CRT. The build does not require Visual Studio.
+
 ### WebAssembly
 
 From the repository root, build a static site and serve it over HTTP.

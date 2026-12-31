@@ -12,7 +12,7 @@
             then coldeer.lib.mkBuck2Cell { pkgs = p; }
             else import ./nix/legacy-coldeer.nix { inherit p coldeer; };
           pins = builtins.filter (s: s != "") (p.lib.splitString "\n" (builtins.readFile ./third_party/deps.txt));
-          archives = web: p.linkFarm "sdl-archives" (map (line:
+          archives = cross: p.linkFarm "sdl-archives" (map (line:
             let fields = p.lib.splitString " " line;
                 name = builtins.head fields + ".tar.gz";
             in {
@@ -22,18 +22,19 @@
                 url = builtins.elemAt fields 1;
                 sha256 = builtins.elemAt fields 2;
               };
-            }) (builtins.filter (line: p.lib.hasPrefix "SDL" line || (web && p.lib.hasPrefix "freetype " line)) pins));
+            }) (builtins.filter (line: p.lib.hasPrefix "SDL" line || (cross && p.lib.hasPrefix "freetype " line)) pins));
           tools = with p; [ buck2 cmake ninja python3 pkg-config gnutar gzip llvmPackages.clang llvmPackages.bintools coreutils ] ++ p.lib.optionals linux [ p.wayland-scanner ];
           libs = with p; [ freetype harfbuzz plutosvg plutovg ] ++ lib.optionals linux [
             libx11 libxcb libxext libxrandr libxrender libxcursor libxi libxscrnsaver libxfixes libxtst
             libGL libglvnd alsa-lib libpulseaudio libxkbcommon wayland wayland-protocols
           ];
-          env = web: ''
+          env = target: ''
             mkdir -p .coldeer/cell .coldeer/generated
             ${p.rsync}/bin/rsync -rc --delete ${cell.source}/ .coldeer/cell/
             cp -f ${cell.toolchain}/defs.bzl .coldeer/generated/
-            export SDL_EMSCRIPTEN=${if web then p.emscripten else ""}
-            export SDL_WEB_PATH=${p.lib.makeBinPath (with p; [ python3 cmake ninja coreutils nodejs bash gnugrep gnused ])}
+            export SDL_EMSCRIPTEN=${if target == "web" || target == "shell" then p.emscripten else ""}
+            export SDL_MINGW=${if linux && (target == "windows" || target == "shell") then import ./nix/llvm-mingw.nix { pkgs = p; } else ""}
+            export SDL_CROSS_PATH=${p.lib.makeBinPath (with p; [ python3 cmake ninja coreutils nodejs bash gnugrep gnused ])}
             export CMAKE_PREFIX_PATH=${p.lib.optionalString linux (p.lib.concatMapStringsSep ":" (lib: "${p.lib.getDev lib}:${p.lib.getLib lib}") libs)}
             export SDL_NIX_PATHS='${builtins.toJSON (map (lib: "${p.lib.getLib lib}") libs)}'
             export CC=${p.llvmPackages.clang}/bin/clang CXX=${p.llvmPackages.clang}/bin/clang++
@@ -42,18 +43,19 @@
             python3 third_party/environment.py
           '';
         in {
-          shell = p.mkShell { packages = tools ++ libs; shellHook = env true; };
-          package = web: p.stdenv.mkDerivation {
-            name = if web then "sdl-min-web" else "sdl-min";
+          shell = p.mkShell { packages = tools ++ libs; shellHook = env "shell"; };
+          package = target: p.stdenv.mkDerivation {
+            name = if target == "pkg" then "sdl-min" else "sdl-min-${target}";
+            dontStrip = target == "windows";
             src = self;
             nativeBuildInputs = tools;
             buildInputs = libs;
             dontConfigure = true;
             buildPhase = ''
-              export HOME="$TMPDIR" SDL_CACHE=${archives web}
+              export HOME="$TMPDIR" SDL_CACHE=${archives (target != "pkg")}
               export SSL_CERT_FILE=${p.cacert}/etc/ssl/certs/ca-bundle.crt
-              ${env web}
-              buck2 build //:${if web then "sdl-min-web" else "sdl-min-pkg"} --out app
+              ${env target}
+              buck2 build //:sdl-min-${target} --out app
               buck2 kill
             '';
             installPhase = ''
@@ -65,9 +67,11 @@
     in {
       devShells = each (system: { default = (setup system).shell; });
       packages = each (system: {
-        coldeer = (setup system).package false;
-        web = (setup system).package true;
+        coldeer = (setup system).package "pkg";
+        web = (setup system).package "web";
         default = self.packages.${system}.coldeer;
+      } // nixpkgs.lib.optionalAttrs nixpkgs.legacyPackages.${system}.stdenv.hostPlatform.isLinux {
+        windows = (setup system).package "windows";
       });
     };
 }
