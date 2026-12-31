@@ -22,16 +22,18 @@ _database = rule(impl = _compdb, attrs = {
     "sdk": attrs.toolchain_dep(default = "//third_party:sdk"),
     "units": attrs.list(attrs.dep(providers = [CompileInfo])),
     "writer": attrs.source(),
-    "native": attrs.option(attrs.source()),
+    "native": attrs.list(attrs.source()),
 })
 
-def compilation_database(name, app, deps):
+def compilation_database(name, app, deps, examples = []):
     _database(
         name = name,
         writer = "tools/compdb.py",
         native = select({
-            "//third_party:target[native]": ":" + app + "-bin[compilation-database]",
-            "DEFAULT": None,
+            "//third_party:target[native]": [
+                target + "[compilation-database]" for target in [":" + app + "-bin"] + examples
+            ],
+            "DEFAULT": [],
         }),
         units = [dep + "_archive" for dep in deps] + select({
             "//third_party:target[native]": [],

@@ -35,15 +35,16 @@ def driver_options(compiler, flags, language, env):
     return driver, extra
 
 
-def main(manifest, native=None, lint=False):
+def main(manifest, native=(), lint=False):
     root = Path(__file__).resolve().parents[1]
     data = json.loads(Path(manifest).read_text())
     commands = data["commands"]
-    if native:
-        commands.extend(json.loads(Path(native).read_text()))
+    for database in native:
+        commands.extend(json.loads(Path(database).read_text()))
     if lint:
         commands = [entry for entry in commands
-                    if (root / entry["file"]).is_relative_to(root / "src")]
+                    if any((root / entry["file"]).is_relative_to(root / folder)
+                           for folder in ("src", "tests", "benchmarks"))]
         if not commands:
             raise SystemExit("No application sources in the compilation database")
     cache = {}
@@ -77,6 +78,6 @@ def main(manifest, native=None, lint=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest")
-    parser.add_argument("native", nargs="?")
+    parser.add_argument("native", nargs="*")
     parser.add_argument("--lint", action="store_true", help="run clang-tidy without replacing the editor database")
     raise SystemExit(main(**vars(parser.parse_args())))

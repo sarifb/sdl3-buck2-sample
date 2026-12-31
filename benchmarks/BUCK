@@ -1,0 +1,12 @@
+load("//third_party:rules.bzl", "source")
+load("@prelude//:rules.bzl", "cxx_binary")
+
+cxx_binary(
+    name = "all",
+    srcs = ["rect_benchmark.cpp"],
+    compiler_flags = ["-std=c++20", "-O2"],
+    visibility = ["PUBLIC"],
+    deps = ["//third_party:benchmark_main", "//third_party:sdl3"],
+)
+
+source(name = "example", src = "rect_benchmark.cpp", visibility = ["PUBLIC"])

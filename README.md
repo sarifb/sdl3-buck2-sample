@@ -52,6 +52,33 @@ Xcode and an installed iOS runtime. It prefers a booted simulator or boots
 an available iPhone. Pass `-- --device UDID` to select one. Physical iOS
 hardware requires a signed, provisioned device bundle.
 
+### Tests and benchmarks
+
+Run the native examples on macOS or Linux. Both use SDL rectangle functions
+directly and need no window, audio device or application assets.
+
+```sh
+nix develop
+buck2 test //tests:
+buck2 run //benchmarks:all
+```
+
+[The GoogleTest examples](tests/rect_test.cpp) check how a sprite is clipped
+at the viewport boundary and whether touching edges count as overlap.
+[The Google Benchmark example](benchmarks/rect_benchmark.cpp) measures the
+same clipping operation at three horizontal positions. To run just the
+partially visible case and save JSON, use
+
+```sh
+buck2 run //benchmarks:all -- --benchmark_filter='BM_ClipSprite/390$' \
+  --benchmark_out=build-results.json --benchmark_out_format=json
+```
+
+Buck2 builds GoogleTest 1.17.0 and Google Benchmark 1.9.4 from pinned
+archives using the rules in `third_party/BUCK`. These dependencies are
+included in native development tooling and stay out of the application
+binary. CI runs both tests and a short benchmark without timing thresholds.
+
 ### C++ formatting and linting
 
 ```sh
@@ -61,8 +88,9 @@ buck2 run //:lint
 ```
 
 `fmt` applies `.clang-format` in place to C++ sources and headers under
-`src/`. `lint` runs clang-tidy on the application with the checks in
-`.clang-tidy` and fails on warnings. It generates a temporary compilation
+`src/` and to the example test and benchmark. Native `lint` and `compdb`
+include both examples. Cross builds cover only the application and its
+dependencies. Lint uses `.clang-tidy` and generates a temporary compilation
 database, leaving your editor's database unchanged. To lint a cross build,
 use the appropriate SDK shell and pass a platform, for example
 `buck2 run //:lint --target-platforms //platforms:wasm32`.

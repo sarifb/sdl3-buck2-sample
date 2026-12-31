@@ -30,11 +30,19 @@ application(
     android = ["mobile/apk.py", "mobile/AndroidManifest.xml", "mobile/MainActivity.java"],
 )
 
-compilation_database(name = "compdb", app = "sdl-min", deps = _DEPS)
+compilation_database(
+    name = "compdb",
+    app = "sdl-min",
+    deps = _DEPS,
+    examples = ["//tests:rect", "//benchmarks:all"],
+)
 
 cpp_format(
     name = "fmt",
-    srcs = glob(["src/**/*." + ext for ext in ["cc", "cpp", "cxx", "h", "hh", "hpp", "hxx"]]),
+    srcs = glob(["src/**/*." + ext for ext in ["cc", "cpp", "cxx", "h", "hh", "hpp", "hxx"]]) + [
+        "//tests:example",
+        "//benchmarks:example",
+    ],
 )
 
 cpp_lint(name = "lint", database = ":compdb")

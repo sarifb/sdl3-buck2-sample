@@ -1,3 +1,4 @@
+load(":google.bzl", "google_library")
 load(":sdk.bzl", "enabled", "sdks")
 load(":rules.bzl", "download", "library", "sdl_library", "source")
 
@@ -10,3 +11,38 @@ sdl_library("sdl3_mixer", "SDL_mixer", ["-DDECODER_OGGVORBIS_STB"] + (["-DDECODE
 sdl_library("sdl3_ttf", "SDL_ttf", ["-DTTF_USE_" + f.upper() + "=1" for f in ["harfbuzz", "plutosvg"] if enabled(f)])
 source(src = "driver.py", name = "driver.py", visibility = ["PUBLIC"])
 source(src = "cross.py", name = "cross.py", visibility = ["PUBLIC"])
+
+google_library(
+    name = "gtest_main",
+    project = "googletest",
+    root = "googletest/",
+    sources = ["gtest-all.cc", "gtest_main.cc"],
+)
+
+google_library(
+    name = "benchmark_main",
+    project = "benchmark",
+    flags = ['-DBENCHMARK_VERSION="1.9.4"', "-DHAVE_STD_REGEX", "-DHAVE_STEADY_CLOCK", "-DNDEBUG"],
+    sources = [
+        "benchmark.cc",
+        "benchmark_api_internal.cc",
+        "benchmark_main.cc",
+        "benchmark_name.cc",
+        "benchmark_register.cc",
+        "benchmark_runner.cc",
+        "check.cc",
+        "colorprint.cc",
+        "commandlineflags.cc",
+        "complexity.cc",
+        "console_reporter.cc",
+        "counter.cc",
+        "csv_reporter.cc",
+        "json_reporter.cc",
+        "perf_counters.cc",
+        "reporter.cc",
+        "statistics.cc",
+        "string_util.cc",
+        "sysinfo.cc",
+        "timers.cc",
+    ],
+)

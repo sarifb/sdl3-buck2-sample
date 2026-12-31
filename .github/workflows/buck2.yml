@@ -12,6 +12,10 @@ jobs:
       - uses: cachix/install-nix-action@v31
       - run: nix build -L .#coldeer
       - run: nix develop -c buck2 build //:sdl-min
+      - name: Run GoogleTest examples
+        run: nix develop -c buck2 test //tests:
+      - name: Smoke test Google Benchmark
+        run: nix develop -c buck2 run //benchmarks:all -- --benchmark_min_time=0.01s
       - name: Validate the clangd compilation database
         run: nix develop -c tools/sdl-clangd --check=src/main.cpp
       - name: Check pinned upstream source lists
